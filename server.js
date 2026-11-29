@@ -32,9 +32,15 @@ app.get('/orders/:id/invoice', function (req, res) {
 // app.get('/api/orders/:id/pdf', function (req, res) { ... });  // never finished
 
 if (require.main === module) {
-  app.listen(config.port, function () {
+  store.lock();
+  var server = app.listen(config.port, function () {
     console.log('ShopLedger listening on http://localhost:' + config.port);
   });
+  function shutdown() {
+    server.close(function () { process.exit(0); });
+  }
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }
 
 module.exports = app;
