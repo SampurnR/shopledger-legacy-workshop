@@ -13,3 +13,10 @@ test('explicit decimal GST rate and zero rate are preserved', () => {
  const x = invoice.computeInvoiceFigures({items:[{price:100,qty:1,gstRate:0.12},{price:100,qty:1,gstRate:0}]});
  assert.equal(x.tax,12); assert.equal(x.total,212); assert.equal(x.rows[1].gstPercent,0);
 });
+test('mixed HSN slabs split GST and render consistent figures', () => {
+ const order={id:42,items:[{name:'Rice',hsn:'1006',price:100,qty:1},{name:'Ghee',hsn:'0405',price:100,qty:1},{name:'Tea',hsn:'0902',price:100,qty:1}],total:335};
+ const x=invoice.computeInvoiceFigures(order);
+ assert.equal(x.tax,35); assert.equal(x.cgst+x.sgst,35);
+ assert.deepEqual(x.rows.map(r=>r.gstPercent),[5,12,18]);
+ assert.ok(!invoice.render(order).includes('Reconciliation Notice'));
+});
