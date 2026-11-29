@@ -69,6 +69,23 @@ router.post('/orders', function (req, res) {
   }
 
   var totals = pricing.computeTotals(items, rawCoupon);
+  var pricingSnapshot = {
+    version: 1,
+    cgst: totals.cgst,
+    sgst: totals.sgst,
+    lines: totals.lines.map(function (line) {
+      return {
+        id: line.id,
+        gstRate: line.gstRate,
+        gstPercent: line.gstPercent,
+        gross: line.gross,
+        discount: line.discount,
+        taxable: line.taxable,
+        tax: line.tax,
+        net: line.net
+      };
+    })
+  };
   var paymentMode = (body.paymentMode || 'cash').toLowerCase();
   var customerName = (body.customer || '').trim() || 'Walk-in';
   var customerId = body.customerId ? Number(body.customerId) : null;
@@ -99,6 +116,7 @@ router.post('/orders', function (req, res) {
     status: body.status || 'completed',
     items: items,
     coupon: rawCoupon,
+    pricingSnapshot: pricingSnapshot,
     subtotal: totals.subtotal,
     discount: totals.discount,
     tax: totals.tax,
