@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1220" viewBox="0 0 1680 1220" role="img" aria-labelledby="title desc">
+  <title id="title">ShopLedger runtime architecture</title>
+  <desc id="desc">Architecture map of the ShopLedger browser interface, Express server, API routers, business logic modules, configuration, JSON data store, and order placement flow.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <style>
+      text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#172033}
+      .title{font-size:31px;font-weight:750;letter-spacing:-.4px}
+      .subtitle{font-size:15px;fill:#5b667a}
+      .section{font-size:17px;font-weight:700;letter-spacing:.3px}
+      .head{font-size:16px;font-weight:700}
+      .body{font-size:13px;fill:#3e4a5f}
+      .small{font-size:12px;fill:#526074}
+      .tiny{font-size:11px;fill:#526074}
+      .card{fill:#fff;stroke:#d7deea;stroke-width:1.4}
+      .panel{fill:#f7f9fc;stroke:#d7deea;stroke-width:1.4}
+      .blue{fill:#eaf2ff;stroke:#9cb9ee}
+      .green{fill:#e8f7f0;stroke:#8fc9a7}
+      .amber{fill:#fff6e5;stroke:#e9c77f}
+      .purple{fill:#f2edff;stroke:#b8a6eb}
+      .teal{fill:#e5f7f7;stroke:#8ecaca}
+      .line{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .flowline{stroke:#728198;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .badge{font-size:11px;font-weight:700;fill:#334155}
+      .step{font-size:11px;font-weight:800;fill:#fff}
+    </style>
+  </defs>
+  <rect width="1680" height="1220" fill="#f1f4f9"/>
+  <text x="48" y="52" class="title">ShopLedger | Runtime architecture</text>
+  <text x="49" y="80" class="subtitle">Mapped from the current project files · UI → Express → routes and business logic → JSON data</text>
+  <rect x="1442" y="35" width="190" height="28" rx="14" fill="#e5eaf2"/>
+  <text x="1537" y="54" text-anchor="middle" class="badge">CODE MAP</text>
+
+  <!-- Runtime architecture -->
+  <rect x="35" y="108" width="1610" height="300" rx="18" class="panel"/>
+  <text x="55" y="139" class="section">Runtime components</text>
+
+  <rect x="55" y="158" width="250" height="218" rx="13" class="card blue"/>
+  <text x="75" y="187" class="head">Browser UI</text>
+  <text x="75" y="214" class="body">public/index.html</text>
+  <text x="75" y="237" class="body">public/js/app.js</text>
+  <text x="75" y="260" class="body">public/css/style.css</text>
+  <line x1="75" y1="276" x2="285" y2="276" stroke="#c5d4ec"/>
+  <text x="75" y="299" class="small">POS · Order History</text>
+  <text x="75" y="319" class="small">Customer Khata</text>
+  <text x="75" y="339" class="small">Inventory &amp; GST Audit</text>
+  <text x="75" y="361" class="tiny">Calls JSON API; displays invoice links</text>
+
+  <path d="M305 267 H335" class="line"/>
+  <text x="320" y="251" text-anchor="middle" class="tiny">HTTP</text>
+
+  <rect x="340" y="158" width="275" height="218" rx="13" class="card purple"/>
+  <text x="360" y="187" class="head">Express application</text>
+  <text x="360" y="214" class="body">server.js</text>
+  <text x="360" y="239" class="small">Serves public/ as static files</text>
+  <text x="360" y="261" class="small">Mounts route modules at /api</text>
+  <line x1="360" y1="276" x2="595" y2="276" stroke="#d4c9f2"/>
+  <text x="360" y="299" class="small">GET /orders/:id/invoice</text>
+  <text x="360" y="319" class="tiny">loads order, calls lib/invoice.js</text>
+  <text x="360" y="351" class="tiny">Listens on config.port (default 3000)</text>
+
+  <path d="M615 267 H645" class="line"/>
+  <text x="630" y="251" text-anchor="middle" class="tiny">mounts</text>
+
+  <rect x="650" y="158" width="605" height="218" rx="13" class="card"/>
+  <text x="670" y="187" class="head">API routers · routes/</text>
+  <rect x="670" y="202" width="270" height="70" rx="9" class="blue"/>
+  <text x="685" y="224" class="body" font-weight="700">routes/products.js</text>
+  <text x="685" y="244" class="tiny">GET /products · GET /coupons</text>
+  <text x="685" y="261" class="tiny">Uses store, inventory, tax, coupons</text>
+
+  <rect x="954" y="202" width="280" height="70" rx="9" class="green"/>
+  <text x="969" y="224" class="body" font-weight="700">routes/orders.js</text>
+  <text x="969" y="244" class="tiny">GET/POST /orders · POST cancel</text>
+  <text x="969" y="261" class="tiny">Uses inventory, pricing, coupons, orders, ledger</text>
+
+  <rect x="670" y="286" width="270" height="70" rx="9" class="amber"/>
+  <text x="685" y="308" class="body" font-weight="700">routes/customers.js</text>
+  <text x="685" y="328" class="tiny">GET /customers · POST settlement</text>
+  <text x="685" y="345" class="tiny">Uses store, ledger</text>
+
+  <rect x="954" y="286" width="280" height="70" rx="9" class="teal"/>
+  <text x="969" y="308" class="body" font-weight="700">routes/reports.js</text>
+  <text x="969" y="328" class="tiny">Dashboard · GST reconciliation · preview</text>
+  <text x="969" y="345" class="tiny">Uses store, reports, pricing, coupons</text>
+
+  <rect x="1290" y="158" width="330" height="98" rx="13" class="card amber"/>
+  <text x="1310" y="187" class="head">config.js</text>
+  <text x="1310" y="211" class="small">Port · shop details · GST / HSN slabs</text>
+  <text x="1310" y="232" class="small">Inventory defaults · coupon rules · admin key</text>
+
+  <rect x="1290" y="276" width="330" height="100" rx="13" class="card green"/>
+  <text x="1310" y="305" class="head">data/db.json</text>
+  <text x="1310" y="330" class="small">Products · orders · customers · settlements</text>
+  <text x="1310" y="351" class="small">Audit log · next ID counters</text>
+  <text x="1310" y="368" class="tiny">Read / written by lib/store.js</text>
+
+  <!-- Business logic modules -->
+  <rect x="35" y="428" width="1610" height="400" rx="18" class="panel"/>
+  <text x="55" y="460" class="section">Business logic modules · lib/</text>
+  <text x="1620" y="460" text-anchor="end" class="tiny">Dependencies are noted inside each module card</text>
+
+  <rect x="55" y="480" width="294" height="145" rx="12" class="card"/>
+  <text x="73" y="508" class="head">lib/coupons.js</text>
+  <text x="73" y="533" class="body">Normalize, validate, calculate</text>
+  <text x="73" y="553" class="body">and list active coupons.</text>
+  <text x="73" y="596" class="tiny">Reads config.coupons</text>
+
+  <rect x="367" y="480" width="294" height="145" rx="12" class="card"/>
+  <text x="385" y="508" class="head">lib/dates.js</text>
+  <text x="385" y="533" class="body">Today, date-key normalization</text>
+  <text x="385" y="553" class="body">and fiscal year helper.</text>
+  <text x="385" y="596" class="tiny">Used by orders.js and lib/ledger.js</text>
+
+  <rect x="679" y="480" width="294" height="145" rx="12" class="card"/>
+  <text x="697" y="508" class="head">lib/inventory.js</text>
+  <text x="697" y="533" class="body">Find products; check sellable</text>
+  <text x="697" y="553" class="body">stock; reserve or release units.</text>
+  <text x="697" y="596" class="tiny">Reads config.inventory</text>
+
+  <rect x="991" y="480" width="294" height="145" rx="12" class="card"/>
+  <text x="1009" y="508" class="head">lib/invoice.js</text>
+  <text x="1009" y="533" class="body">Compute invoice figures and</text>
+  <text x="1009" y="553" class="body">render printable HTML.</text>
+  <text x="1009" y="596" class="tiny">Reads config.shop / tax / coupons</text>
+
+  <rect x="1303" y="480" width="294" height="145" rx="12" class="card"/>
+  <text x="1321" y="508" class="head">lib/ledger.js</text>
+  <text x="1321" y="533" class="body">Customer credit, order debits,</text>
+  <text x="1321" y="553" class="body">reversals and settlements.</text>
+  <text x="1321" y="596" class="tiny">Uses lib/dates.js</text>
+
+  <rect x="55" y="645" width="294" height="145" rx="12" class="card"/>
+  <text x="73" y="673" class="head">lib/orders.js</text>
+  <text x="73" y="698" class="body">Add, find, cancel and filter</text>
+  <text x="73" y="718" class="body">orders; sort by date.</text>
+  <text x="73" y="761" class="tiny">Uses dates.js, inventory.js, lib/ledger.js</text>
+
+  <rect x="367" y="645" width="294" height="145" rx="12" class="card"/>
+  <text x="385" y="673" class="head">lib/pricing.js</text>
+  <text x="385" y="698" class="body">Subtotal, discount, line GST,</text>
+  <text x="385" y="718" class="body">CGST/SGST and order total.</text>
+  <text x="385" y="761" class="tiny">Uses coupons.js and lib/tax.js</text>
+
+  <rect x="679" y="645" width="294" height="145" rx="12" class="card"/>
+  <text x="697" y="673" class="head">lib/reports.js</text>
+  <text x="697" y="698" class="body">Dashboard summary and invoice</text>
+  <text x="697" y="718" class="body">vs. ledger reconciliation.</text>
+  <text x="697" y="761" class="tiny">Uses inventory.js, ledger.js, lib/invoice.js</text>
+
+  <rect x="991" y="645" width="294" height="145" rx="12" class="card"/>
+  <text x="1009" y="673" class="head">lib/store.js</text>
+  <text x="1009" y="698" class="body">Read/write JSON data and</text>
+  <text x="1009" y="718" class="body">append audit entries.</text>
+  <text x="1009" y="761" class="tiny">Reads and writes data/db.json</text>
+
+  <rect x="1303" y="645" width="294" height="145" rx="12" class="card"/>
+  <text x="1321" y="673" class="head">lib/tax.js</text>
+  <text x="1321" y="698" class="body">Resolve GST from HSN slabs;</text>
+  <text x="1321" y="718" class="body">split tax into CGST and SGST.</text>
+  <text x="1321" y="761" class="tiny">Reads config.tax</text>
+
+  <!-- Order placement flow -->
+  <rect x="35" y="848" width="1610" height="332" rx="18" class="panel"/>
+  <text x="55" y="881" class="section">Order placement · request and data flow</text>
+  <text x="55" y="907" class="subtitle">POST /api/orders · successful checkout path</text>
+
+  <rect x="55" y="940" width="176" height="142" rx="12" class="card blue"/>
+  <circle cx="77" cy="963" r="13" fill="#3974d5"/><text x="77" y="967" text-anchor="middle" class="step">1</text>
+  <text x="73" y="998" class="head">Browser UI</text>
+  <text x="73" y="1024" class="small">Submits cart, coupon</text>
+  <text x="73" y="1044" class="small">and payment details</text>
+  <text x="73" y="1064" class="tiny">public/js/app.js</text>
+
+  <path d="M231 1011 H250" class="flowline"/>
+  <rect x="257" y="940" width="176" height="142" rx="12" class="card purple"/>
+  <circle cx="279" cy="963" r="13" fill="#7755c7"/><text x="279" y="967" text-anchor="middle" class="step">2</text>
+  <text x="275" y="998" class="head">Order router</text>
+  <text x="275" y="1024" class="small">POST /api/orders</text>
+  <text x="275" y="1044" class="small">routes/orders.js</text>
+
+  <path d="M433 1011 H452" class="flowline"/>
+  <rect x="459" y="940" width="176" height="142" rx="12" class="card"/>
+  <circle cx="481" cy="963" r="13" fill="#60748e"/><text x="481" y="967" text-anchor="middle" class="step">3</text>
+  <text x="477" y="998" class="head">Load + validate</text>
+  <text x="477" y="1024" class="small">Read db; resolve items</text>
+  <text x="477" y="1044" class="small">and check stock</text>
+  <text x="477" y="1064" class="tiny">store.js · lib/inventory.js</text>
+
+  <path d="M635 1011 H654" class="flowline"/>
+  <rect x="661" y="940" width="176" height="142" rx="12" class="card amber"/>
+  <circle cx="683" cy="963" r="13" fill="#c78b22"/><text x="683" y="967" text-anchor="middle" class="step">4</text>
+  <text x="679" y="998" class="head">Calculate</text>
+  <text x="679" y="1024" class="small">Validate coupon; compute</text>
+  <text x="679" y="1044" class="small">discount and GST totals</text>
+  <text x="679" y="1064" class="tiny">pricing.js · coupons.js · lib/tax.js</text>
+
+  <path d="M837 1011 H856" class="flowline"/>
+  <rect x="863" y="940" width="176" height="142" rx="12" class="card teal"/>
+  <circle cx="885" cy="963" r="13" fill="#2e9292"/><text x="885" y="967" text-anchor="middle" class="step">5</text>
+  <text x="881" y="998" class="head">Khata check</text>
+  <text x="881" y="1024" class="small">If credit payment, validate</text>
+  <text x="881" y="1044" class="small">customer and credit limit</text>
+  <text x="881" y="1064" class="tiny">ledger.js · conditional</text>
+
+  <path d="M1039 1011 H1058" class="flowline"/>
+  <rect x="1065" y="940" width="176" height="142" rx="12" class="card green"/>
+  <circle cx="1087" cy="963" r="13" fill="#38935b"/><text x="1087" y="967" text-anchor="middle" class="step">6</text>
+  <text x="1083" y="998" class="head">Record order</text>
+  <text x="1083" y="1024" class="small">Reserve stock; add order</text>
+  <text x="1083" y="1044" class="small">and audit entry</text>
+  <text x="1083" y="1064" class="tiny">inventory.js · orders.js · lib/store.js</text>
+
+  <path d="M1241 1011 H1260" class="flowline"/>
+  <rect x="1267" y="940" width="176" height="142" rx="12" class="card"/>
+  <circle cx="1289" cy="963" r="13" fill="#60748e"/><text x="1289" y="967" text-anchor="middle" class="step">7</text>
+  <text x="1285" y="998" class="head">Persist</text>
+  <text x="1285" y="1024" class="small">Write updated data</text>
+  <text x="1285" y="1044" class="small">to JSON store</text>
+  <text x="1285" y="1064" class="tiny">store.write(db)</text>
+
+  <path d="M1443 1011 H1462" class="flowline"/>
+  <rect x="1469" y="940" width="150" height="142" rx="12" class="card green"/>
+  <circle cx="1491" cy="963" r="13" fill="#38935b"/><text x="1491" y="967" text-anchor="middle" class="step">8</text>
+  <text x="1487" y="998" class="head">Saved</text>
+  <text x="1487" y="1024" class="small">data/db.json</text>
+  <text x="1487" y="1044" class="small">updated order, stock,</text>
+  <text x="1487" y="1064" class="tiny">Khata (if used), audit</text>
+
+  <text x="55" y="1138" class="tiny">After persistence, the API returns the created order to the browser.</text>
+  <text x="1620" y="1138" text-anchor="end" class="tiny">All labels reflect files and routes present in this project.</text>
+</svg>
