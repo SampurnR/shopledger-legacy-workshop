@@ -40,6 +40,12 @@ test('regression: SAVE10 discount on 2240 is capped at 150', function () {
   assert.equal(invoice.computeInvoiceFigures({ items: items, coupon: 'SAVE10' }).discount, 150);
 });
 
+test('regression: SAVE10 below its minimum order subtotal produces no discount', function () {
+  var items = [item(1, 'Rice', '1006', 100, 1)];
+  assertInvoiceMatchesCheckout(items, 'SAVE10');
+  assert.equal(invoice.computeInvoiceFigures({ items: items, coupon: 'SAVE10' }).discount, 0);
+});
+
 test('regression: mixed 5%, 12%, and 18% HSN slabs match checkout', function () {
   assertInvoiceMatchesCheckout([
     item(1, 'Rice', '1006', 100, 1),

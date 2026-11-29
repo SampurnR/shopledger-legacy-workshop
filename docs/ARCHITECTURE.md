@@ -51,6 +51,7 @@ flowchart LR
   Tax --> Config
   Coupons --> Config
   Invoice --> Config
+  Invoice --> Pricing
   ReportLogic --> Invoice
   OrderLogic --> Inventory
   OrderLogic --> Ledger
@@ -58,4 +59,4 @@ flowchart LR
   Invoice -->|printable invoice HTML| Browser
 ```
 
-Order placement and preview share `pricing.computeTotals`. The invoice endpoint currently uses a separate calculation in `invoice.computeInvoiceFigures`; that divergence is the focus of Ticket 1.
+Order placement, preview, and invoice figures share `pricing.computeTotals`. The invoice endpoint renders the result through `invoice.render` as printable HTML.

@@ -14,7 +14,7 @@ The same pre-fix calculation for order 1004's ₹2,240 basket computed GST ₹40
 
 ## Regression tests before fix
 
-`node --test test/regression.test.js` was run against the original production implementation before editing it. Result: **5 tests, 1 passed, 4 failed**. Failures demonstrated a ₹120.36 vs ₹102 discount, a ₹264.32 vs ₹150 capped discount, ₹54 vs ₹35 mixed-slab GST, and ₹72 vs ₹49.35 for a FLAT50 mixed-slab basket. The zero-discount 18% order passed, as expected. Full observed output is summarized here; the command was run directly and not simulated.
+`node --test test/regression.test.js` was run against the original production implementation before editing it. Initial result: **5 tests, 1 passed, 4 failed**. Failures demonstrated a ₹120.36 vs ₹102 discount, a ₹264.32 vs ₹150 capped discount, ₹54 vs ₹35 mixed-slab GST, and ₹72 vs ₹49.35 for a FLAT50 mixed-slab basket. The zero-discount 18% order passed, as expected. During the final audit, the expanded six-test regression suite was run against an isolated archive of baseline `68c85a9`: **6 tests, 1 passed, 5 failed**. It also showed the baseline invoice applied an ₹11.80 SAVE10 discount below the configured ₹500 minimum; only the no-coupon 18% order passed.
 
 ## Files changed
 
@@ -30,7 +30,7 @@ The invoice now obtains subtotal, discount, tax, CGST/SGST, total, and line tax 
 
 ## Final verification
 
-`node --test`: **15 passed, 0 failed, 0 skipped**. This includes the updated characterization suite and all regression cases. A read-only reconciliation of all eight seeded orders after the change found exact parity of invoice and checkout subtotal, discount, GST, and total. Orders 1001–1008 all matched; order 1002 is ₹963.90 / ₹45.90 GST, order 1004 is ₹2,194.50 / ₹104.50 GST with ₹150 discount, and order 1008 remains ₹590 / ₹90 GST. `git diff --check` reported no whitespace errors. The original `data/db.json` hash is unchanged.
+`node --test`: **16 passed, 0 failed, 0 skipped** (final audit run). This includes the updated characterization suite and regression coverage for a coupon below its minimum subtotal. A read-only reconciliation of all eight seeded orders after the change found exact parity of invoice and checkout subtotal, discount, GST, and total. Orders 1001–1008 all matched; order 1002 is ₹963.90 / ₹45.90 GST, order 1004 is ₹2,194.50 / ₹104.50 GST with ₹150 discount, and order 1008 remains ₹590 / ₹90 GST. `git diff --check` reported no whitespace errors. The original `data/db.json` hash is unchanged.
 
 ## Independent review
 
