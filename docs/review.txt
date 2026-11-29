@@ -4,5 +4,5 @@ The fix delegates invoice figures to checkout pricing, preserving the invoice ro
 Tests now cover HSN tax, coupon cap, pre-tax discount, decimal and zero GST, mixed slabs and rendering.
 Read-only reconciliation of seeded data found zero mismatches after the fix.
 No database contents were changed. No new dependencies were added.
-Limitations: no interactive app reproduction was performed; CP1 was exported as a clearly labeled image rather than an app screenshot. Characterization tests of the old incorrect behavior were not created; the initial tests express correct behavior and were shown failing.
+Follow-up checkpoint work added passing characterization tests for the old behaviour and reproduced the mismatch in the invoice page on a temporary copy. The CP1 image remains an exported, clearly labeled explanation rather than an app screenshot.
 Manual review: calculation and rendering row fields agree; checkout remains the shared source of coupon and tax rules. Historical invoices still depend on current pricing configuration, as in the original design.
