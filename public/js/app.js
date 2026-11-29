@@ -2,24 +2,33 @@ var allProducts = [];
 var cartQuantities = {}; // productId -> qty
 var activeCategory = 'all';
 var customersList = [];
+var previewVersion = 0;
+var inMemoryAttempts = Object.create(null);
 
 function get(url, cb) {
   var x = new XMLHttpRequest();
   x.open('GET', url);
+  x.timeout = 15000;
+  x.onerror = x.ontimeout = function () { cb(null, 0); };
   x.onload = function () {
+    var parsed = null;
     try {
-      cb(JSON.parse(x.responseText), x.status);
-    } catch (e) {
-      cb(null, x.status);
-    }
+      parsed = JSON.parse(x.responseText);
+    } catch (e) {}
+    cb(parsed, x.status);
   };
   x.send();
 }
 
-function post(url, data, cb) {
+function post(url, data, cb, key) {
   var x = new XMLHttpRequest();
   x.open('POST', url);
+  x.timeout = 15000;
   x.setRequestHeader('Content-Type', 'application/json');
+  if (key) x.setRequestHeader('Idempotency-Key', key);
+  x.onerror = x.ontimeout = function () {
+    cb(0, { error: 'No response received.' });
+  };
   x.onload = function () {
     var parsed = {};
     try {
@@ -30,6 +39,58 @@ function post(url, data, cb) {
     cb(x.status, parsed);
   };
   x.send(JSON.stringify(data));
+}
+
+function retryablePost(button, storageKey, url, payload, message, callback) {
+  if (button.disabled) return;
+  var attempt = pendingAttempt(storageKey);
+  if (!attempt) {
+    attempt = {
+      url: url,
+      payload: payload,
+      key: Array.from(crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+        return ('0' + byte.toString(16)).slice(-2);
+      }).join('')
+    };
+    saveAttempt(storageKey, attempt);
+  }
+  button.disabled = true;
+  post(attempt.url, attempt.payload, function (status, result) {
+    button.disabled = false;
+    if (!status || status >= 500 || (status === 201 && (!result || result.error))) {
+      message.className = 'err';
+      message.textContent = 'Result unknown. Retry to check the original submission.';
+      button.textContent = 'Retry original submission';
+      return;
+    }
+    saveAttempt(storageKey, null);
+    button.textContent = button.dataset.originalLabel;
+    callback(status, result);
+  }, attempt.key);
+}
+
+function pendingAttempt(key) {
+  if (Object.hasOwn(inMemoryAttempts, key)) return inMemoryAttempts[key];
+  try {
+    return JSON.parse(sessionStorage.getItem(key));
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveAttempt(key, attempt) {
+  inMemoryAttempts[key] = attempt;
+  try {
+    if (attempt) sessionStorage.setItem(key, JSON.stringify(attempt));
+    else sessionStorage.removeItem(key);
+  } catch (error) {
+    // The current page still retains the attempt if web storage is unavailable.
+  }
+}
+
+function initializeRetry(button, key) {
+  button.dataset.originalLabel = button.textContent.trim();
+  if (pendingAttempt(key)) button.textContent = 'Retry original submission';
 }
 
 function fmtMoney(n) {
@@ -161,6 +222,7 @@ function getSelectedCartItems() {
 }
 
 function updateCartPreview() {
+  var version = ++previewVersion;
   var items = getSelectedCartItems();
   var countEl = document.getElementById('cart-count');
   var listEl = document.getElementById('cart-items-list');
@@ -172,14 +234,14 @@ function updateCartPreview() {
     totalUnits += items[i].qty;
   }
   countEl.textContent = items.length + ' SKUs, ' + totalUnits + ' units';
+  ['subtotal', 'discount', 'tax', 'total'].forEach(function (field) {
+    document.getElementById('preview-' + field).textContent = items.length ? '—' : (field === 'discount' ? '-₹0.00' : '₹0.00');
+  });
+  feedbackEl.className = 'field-hint';
 
   if (!items.length) {
     listEl.className = 'cart-items-empty';
     listEl.innerHTML = 'No items selected yet. Adjust quantities in the catalog table.';
-    document.getElementById('preview-subtotal').textContent = '₹0.00';
-    document.getElementById('preview-discount').textContent = '-₹0.00';
-    document.getElementById('preview-tax').textContent = '₹0.00';
-    document.getElementById('preview-total').textContent = '₹0.00';
     feedbackEl.textContent = '';
     return;
   }
@@ -195,8 +257,14 @@ function updateCartPreview() {
   listEl.className = '';
   listEl.innerHTML = miniHtml;
 
+  feedbackEl.textContent = 'Updating price…';
   post('/api/pricing/preview', { items: items, coupon: couponCode }, function (status, res) {
-    if (!res || !res.totals) return;
+    if (version !== previewVersion) return;
+    if (status !== 200 || !res || !res.totals) {
+      feedbackEl.className = 'field-hint err';
+      feedbackEl.textContent = 'Price preview unavailable. ' + ((res && res.error) || '');
+      return;
+    }
     var t = res.totals;
     document.getElementById('preview-subtotal').textContent = fmtMoney(t.subtotal);
     document.getElementById('preview-discount').textContent = '-' + fmtMoney(t.discount);
@@ -274,6 +342,9 @@ function loadOrders() {
       var cancelBtn = st !== 'cancelled'
         ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ')">Cancel</button>'
         : '';
+      if (st === 'pending') {
+        cancelBtn += ' <button type="button" class="btn" onclick="dispatchOrder(' + o.id + ')">Mark Dispatched</button>';
+      }
 
       html += '<tr>' +
         '<td><strong>#' + o.id + '</strong></td>' +
@@ -315,6 +386,18 @@ window.cancelOrder = function (orderId) {
     } else {
       msgEl.className = 'err';
       msgEl.textContent = (res && res.error) ? res.error : 'Failed to cancel order';
+    }
+  });
+};
+
+window.dispatchOrder = function (orderId) {
+  var msg = document.getElementById('orders-action-msg');
+  post('/api/orders/' + orderId + '/dispatch', {}, function (status, result) {
+    msg.className = status === 200 ? 'ok' : 'err';
+    msg.textContent = status === 200 ? 'Order #' + orderId + ' marked as dispatched.' : result.error || 'Dispatch failed';
+    if (status === 200) {
+      loadOrders();
+      loadDashboardSummary();
     }
   });
 };
@@ -498,10 +581,11 @@ document.getElementById('clear-cart').onclick = function () {
   updateCartPreview();
 };
 
+initializeRetry(document.getElementById('place'), 'shopledger-order');
 document.getElementById('place').onclick = function () {
   var items = getSelectedCartItems();
   var msg = document.getElementById('msg');
-  if (!items.length) {
+  if (!items.length && !pendingAttempt('shopledger-order')) {
     msg.className = 'err';
     msg.innerHTML = 'Pick at least one item from the catalog';
     return;
@@ -517,7 +601,7 @@ document.getElementById('place').onclick = function () {
     coupon: document.getElementById('coupon').value
   };
 
-  post('/api/orders', payload, function (status, res) {
+  retryablePost(this, 'shopledger-order', '/api/orders', payload, msg, function (status, res) {
     if (status === 201) {
       cartQuantities = {};
       msg.className = 'ok';
@@ -529,7 +613,7 @@ document.getElementById('place').onclick = function () {
       loadCustomersDropdown();
     } else {
       msg.className = 'err';
-      msg.innerHTML = (res && res.error) ? res.error : 'Order failed';
+      msg.textContent = (res && res.error) ? res.error : 'Order failed';
     }
   });
 };
@@ -546,6 +630,7 @@ document.getElementById('btn-reset-orders').onclick = function () {
   loadOrders();
 };
 
+initializeRetry(document.getElementById('btn-record-settlement'), 'shopledger-settlement');
 document.getElementById('btn-record-settlement').onclick = function () {
   var custId = document.getElementById('settle-customer').value;
   var amount = document.getElementById('settle-amount').value; // string from input
@@ -553,11 +638,11 @@ document.getElementById('btn-record-settlement').onclick = function () {
   var note = document.getElementById('settle-note').value;
   var khataMsg = document.getElementById('khata-msg');
 
-  post('/api/customers/' + custId + '/settle', {
+  retryablePost(this, 'shopledger-settlement', '/api/customers/' + custId + '/settle', {
     amount: amount,
     mode: mode,
     note: note
-  }, function (status, res) {
+  }, khataMsg, function (status, res) {
     if (status === 201) {
       khataMsg.className = 'ok';
       khataMsg.textContent = 'Recorded settlement for ' + res.customer.name + '. Updated balance: ' + fmtMoney(res.customer.balance);
