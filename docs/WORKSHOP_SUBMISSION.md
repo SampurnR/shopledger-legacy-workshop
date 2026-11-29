@@ -6,7 +6,7 @@
 - **CP2 Diagram:** `docs/ARCHITECTURE.md` (Mermaid source)
 - **CP3 Characterization tests:** `docs/CP3_TEST_EVIDENCE.md`; command `node --test` initially reported 10 passed, 0 failed before production changes.
 - **CP4 Fix and review:** `docs/CP4_FIX_AND_REVIEW.md`; regression command before fix reported 4 expected failures and 1 expected pass. Final `node --test` reports 15 passed, 0 failed, 0 skipped.
-- **CP5 Pull request:** [#692 — Fix GST invoice totals and breakdowns](https://github.com/SampurnR/shopledger-legacy-workshop/pull/692); targets upstream `main`, begins with `Fixes #1`, and remains unmerged.
+- **CP5 Pull request:** [#693 — Fix GST invoice totals and breakdowns](https://github.com/SampurnR/shopledger-legacy-workshop/pull/693); opened by `Sanjiiv-Blkst`, targets upstream `main`, begins with `Fixes #1`, and remains unmerged.
 
 ## Repository
 
@@ -14,7 +14,7 @@
 - Upstream: https://github.com/SampurnR/shopledger-legacy-workshop
 - Issue addressed: [#1](https://github.com/SampurnR/shopledger-legacy-workshop/issues/1), “Invoice total and GST breakdown do not match what the customer was billed”
 - Branch: `fix/shop-gst-invoice`
-- Pull request: https://github.com/SampurnR/shopledger-legacy-workshop/pull/692
+- Pull request: https://github.com/SampurnR/shopledger-legacy-workshop/pull/693
 
 ## Verification
 
