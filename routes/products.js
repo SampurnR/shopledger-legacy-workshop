@@ -8,8 +8,8 @@ var router = express.Router();
 
 router.get('/products', function (req, res) {
   var db = store.read();
-  var category = req.query.category;
-  var search = (req.query.search || '').toLowerCase().trim();
+  var category = typeof req.query.category === 'string' ? req.query.category : '';
+  var search = typeof req.query.search === 'string' ? req.query.search.toLowerCase().trim() : '';
 
   var list = (db.products || []).map(function (p) {
     return {
@@ -30,15 +30,15 @@ router.get('/products', function (req, res) {
 
   if (category && category !== 'all') {
     list = list.filter(function (p) {
-      return p.category.toLowerCase() === category.toLowerCase();
+      return String(p.category || 'General').toLowerCase() === category.toLowerCase();
     });
   }
 
   if (search) {
     list = list.filter(function (p) {
-      return p.name.toLowerCase().indexOf(search) !== -1 ||
-        p.sku.toLowerCase().indexOf(search) !== -1 ||
-        p.hsn.indexOf(search) !== -1;
+      return String(p.name || '').toLowerCase().indexOf(search) !== -1 ||
+        String(p.sku || ('SKU-' + p.id)).toLowerCase().indexOf(search) !== -1 ||
+        String(p.hsn || '').indexOf(search) !== -1;
     });
   }
 

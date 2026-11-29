@@ -13,7 +13,7 @@ var customerRoutes = require('./routes/customers');
 var reportRoutes = require('./routes/reports');
 
 var app = express();
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use('/api', productRoutes);
