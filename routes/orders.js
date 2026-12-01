@@ -5,6 +5,7 @@ var pricing = require('../lib/pricing');
 var coupons = require('../lib/coupons');
 var orders = require('../lib/orders');
 var ledger = require('../lib/ledger');
+var tax = require('../lib/tax');
 
 var router = express.Router();
 
@@ -43,12 +44,13 @@ router.post('/orders', function (req, res) {
     var q = parseInt(body.items[i].qty, 10);
     if (!q || q < 1) q = 1;
 
-    // Note: hsn is stored on line items; tax slab is resolved via lib/tax.js
+    // Note: hsn and historical gstRate snapshot are stored on line items; tax slab falls back via lib/tax.js
     items.push({
       id: p.id,
       sku: p.sku,
       name: p.name,
       hsn: p.hsn,
+      gstRate: tax.getSlabPercent(p),
       price: p.price,
       qty: q
     });
