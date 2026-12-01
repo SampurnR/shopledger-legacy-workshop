@@ -100,6 +100,7 @@ router.post('/orders', function (req, res) {
     paymentMode: paymentMode,
     status: 'completed',
     items: items,
+    taxBreakdown: totals.lines,
     coupon: rawCoupon,
     subtotal: totals.subtotal,
     discount: totals.discount,
