@@ -3,6 +3,50 @@ var cartQuantities = {}; // productId -> qty
 var activeCategory = 'all';
 var customersList = [];
 
+function getCartId() {
+  try {
+    if (window.sessionStorage) {
+      var existing = window.sessionStorage.getItem('shopledger_cart_id');
+      if (existing) return existing;
+      var created = 'cart-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      window.sessionStorage.setItem('shopledger_cart_id', created);
+      return created;
+    }
+  } catch (e) {}
+  return 'cart-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+var cartId = getCartId();
+var cartSyncEpoch = 0;
+
+function formatRemainingStock(p) {
+  var sellable = p.sellable != null
+    ? Number(p.sellable)
+    : Math.max(0, Number(p.stock || 0) - Number(p.reserved || 0) - Number(p.cartReserved || 0));
+  var totalReserved = Number(p.reserved || 0) + Number(p.cartReserved || 0);
+  if (sellable <= 0) return 'Out of stock';
+  if (sellable <= 2) return 'Only ' + sellable + (sellable === 1 ? ' item left' : ' items left');
+  if (totalReserved > 0) return sellable + ' items remaining';
+  return sellable + ' items available';
+}
+
+function findProductById(productId) {
+  for (var i = 0; i < allProducts.length; i++) {
+    if (allProducts[i].id == productId) return allProducts[i];
+  }
+  return null;
+}
+
+function syncCartMapFromItems(items) {
+  var nextMap = {};
+  for (var i = 0; i < (items || []).length; i++) {
+    if (items[i].qty > 0) {
+      nextMap[items[i].id] = items[i].qty;
+    }
+  }
+  cartQuantities = nextMap;
+}
+
 function get(url, cb) {
   var x = new XMLHttpRequest();
   x.open('GET', url);
@@ -92,29 +136,37 @@ function renderCatalogTable() {
     }
 
     var sellable = p.sellable != null ? p.sellable : p.stock;
+    var remainingMsg = formatRemainingStock(p);
     var stockBadge = '';
     if (sellable <= 0) {
-      stockBadge = '<span class="stock-pill out">Out of Stock (0)</span>';
+      stockBadge = '<span class="stock-pill out">' + remainingMsg + '</span>';
     } else if (sellable <= 2) {
-      stockBadge = '<span class="stock-pill low">' + sellable + ' Left (Low)</span>';
+      stockBadge = '<span class="stock-pill low">' + remainingMsg + '</span>';
     } else {
-      stockBadge = '<span class="stock-pill in">' + sellable + ' Available</span>';
+      stockBadge = '<span class="stock-pill in">' + remainingMsg + '</span>';
     }
 
-    var reservedNote = p.reserved ? '<div class="prod-cat">Physical: ' + p.stock + ' · Reserved: ' + p.reserved + '</div>' : '';
+    var totalReserved = Number(p.reserved || 0) + Number(p.cartReserved || 0);
+    var reservedParts = ['Physical: ' + p.stock];
+    if (p.reserved) reservedParts.push('Hold: ' + p.reserved);
+    if (p.cartReserved) reservedParts.push('In Carts: ' + p.cartReserved);
+    reservedParts.push('Sellable: ' + sellable);
+    var reservedNote = totalReserved > 0
+      ? '<div class="prod-cat">' + reservedParts.join(' · ') + '</div>'
+      : '';
     var curQty = cartQuantities[p.id] || 0;
 
     html += '<tr>' +
       '<td><div><span class="sku-code">' + p.sku + '</span><span class="prod-name">' + p.name + '</span></div>' +
-      '<div class="prod-cat">' + p.category + ' · per ' + (p.unit || 'unit') + '</div></td>' +
+      '<div class="prod-cat">' + p.category + ' · per ' + (p.unit || 'unit') + ' · ' + remainingMsg + '</div></td>' +
       '<td><span class="hsn-badge">HSN ' + p.hsn + '</span><span class="gst-badge">' + p.gstPercent + '% GST</span></td>' +
       '<td class="r"><strong>' + fmtMoney(p.price) + '</strong></td>' +
       '<td class="r">' + stockBadge + reservedNote + '</td>' +
       '<td class="c">' +
       '<div class="qty-stepper">' +
-      '<button type="button" class="qty-btn" onclick="stepQty(' + p.id + ', -1)">-</button>' +
+      '<button type="button" class="qty-btn" ' + (curQty <= 0 ? 'disabled' : '') + ' onclick="stepQty(' + p.id + ', -1)">-</button>' +
       '<input type="number" min="0" value="' + curQty + '" id="qty-' + p.id + '" onchange="onQtyInput(' + p.id + ', this.value)">' +
-      '<button type="button" class="qty-btn" onclick="stepQty(' + p.id + ', 1)">+</button>' +
+      '<button type="button" class="qty-btn" ' + (sellable <= 0 ? 'disabled' : '') + ' onclick="stepQty(' + p.id + ', 1)">+</button>' +
       '</div>' +
       '</td>' +
       '</tr>';
@@ -127,20 +179,55 @@ function renderCatalogTable() {
   document.querySelector('#products tbody').innerHTML = html;
 }
 
+function syncCartItem(productId, targetQty) {
+  var epoch = cartSyncEpoch;
+  var msg = document.getElementById('msg');
+  post('/api/cart/item', {
+    cartId: cartId,
+    productId: productId,
+    qty: targetQty
+  }, function (status, res) {
+    if (epoch !== cartSyncEpoch) return;
+    if (res && res.products) {
+      allProducts = res.products;
+    }
+    if (status === 200 && res && res.ok) {
+      syncCartMapFromItems(res.items || []);
+      if (msg && msg.className === 'err') {
+        msg.className = '';
+        msg.innerHTML = '';
+      }
+      renderCatalogTable();
+      renderInventoryAuditTable();
+      updateCartPreview();
+      loadDashboardSummary();
+    } else {
+      if (msg) {
+        msg.className = 'err';
+        msg.innerHTML = (res && res.error) ? res.error : 'Unable to update cart stock';
+      }
+      renderCatalogTable();
+      renderInventoryAuditTable();
+      updateCartPreview();
+    }
+  });
+}
+
 window.stepQty = function (productId, delta) {
   var current = parseInt(cartQuantities[productId] || 0, 10);
   var next = Math.max(0, current + delta);
-  cartQuantities[productId] = next;
-  var input = document.getElementById('qty-' + productId);
-  if (input) input.value = next;
-  updateCartPreview();
+  if (next === current) return;
+  syncCartItem(productId, next);
 };
 
 window.onQtyInput = function (productId, rawVal) {
   var val = parseInt(rawVal, 10);
   if (isNaN(val) || val < 0) val = 0;
-  cartQuantities[productId] = val;
-  updateCartPreview();
+  syncCartItem(productId, val);
+};
+
+window.removeFromCart = function (productId) {
+  syncCartItem(productId, 0);
 };
 
 function getSelectedCartItems() {
@@ -153,7 +240,11 @@ function getSelectedCartItems() {
         id: p.id,
         name: p.name,
         price: p.price,
-        qty: q
+        qty: q,
+        sellable: p.sellable,
+        reserved: p.reserved,
+        cartReserved: p.cartReserved,
+        stock: p.stock
       });
     }
   }
@@ -187,9 +278,17 @@ function updateCartPreview() {
   var miniHtml = '';
   for (var j = 0; j < items.length; j++) {
     var it = items[j];
+    var prod = findProductById(it.id) || it;
+    var remText = formatRemainingStock(prod);
     miniHtml += '<div class="cart-mini-item">' +
-      '<span>' + it.name + ' &times; ' + it.qty + '</span>' +
+      '<div>' +
+      '<div>' + it.name + ' &times; ' + it.qty + '</div>' +
+      '<div class="cart-mini-stock">' + remText + '</div>' +
+      '</div>' +
+      '<div class="cart-mini-right">' +
       '<strong>' + fmtMoney(it.price * it.qty) + '</strong>' +
+      '<button type="button" class="btn btn-danger-outline btn-xs" onclick="removeFromCart(' + it.id + ')">Remove</button>' +
+      '</div>' +
       '</div>';
   }
   listEl.className = '';
@@ -359,13 +458,18 @@ function renderInventoryAuditTable() {
   for (var i = 0; i < allProducts.length; i++) {
     var p = allProducts[i];
     var sellable = p.sellable != null ? p.sellable : p.stock;
-    var health = '<span class="stock-pill in">Healthy</span>';
-    if (sellable === 0) {
-      health = '<span class="stock-pill out">Depleted</span>';
-    } else if (sellable <= 2) {
-      health = '<span class="stock-pill low">Critical (1-2 Left)</span>';
-    } else if (sellable <= p.reorderLevel) {
-      health = '<span class="stock-pill low">Below Reorder (' + p.reorderLevel + ')</span>';
+    var totalReserved = Number(p.reserved || 0) + Number(p.cartReserved || 0);
+    var remainingText = formatRemainingStock(p);
+    var healthClass = 'in';
+    if (sellable <= 0) {
+      healthClass = 'out';
+    } else if (sellable <= 2 || sellable <= p.reorderLevel) {
+      healthClass = 'low';
+    }
+    var health = '<span class="stock-pill ' + healthClass + '">' + remainingText + '</span>';
+    var reservedLabel = String(totalReserved);
+    if (p.cartReserved) {
+      reservedLabel += '<div class="prod-cat">Cart: ' + p.cartReserved + (p.reserved ? ' · Hold: ' + p.reserved : '') + '</div>';
     }
 
     html += '<tr>' +
@@ -376,7 +480,7 @@ function renderInventoryAuditTable() {
       '<td class="r">' + p.gstPercent + '%</td>' +
       '<td class="r">' + fmtMoney(p.price) + '</td>' +
       '<td class="r">' + p.stock + '</td>' +
-      '<td class="r">' + (p.reserved || 0) + '</td>' +
+      '<td class="r">' + reservedLabel + '</td>' +
       '<td class="r"><strong>' + sellable + '</strong></td>' +
       '<td>' + health + '</td>' +
       '</tr>';
@@ -436,6 +540,7 @@ function showTab(which) {
   if (which === 'orders') loadOrders();
   if (which === 'khata') loadCustomersDropdown();
   if (which === 'audit') {
+    loadProducts();
     loadGstReconciliation();
     renderInventoryAuditTable();
   }
@@ -487,6 +592,7 @@ document.getElementById('customer-select').onchange = function () {
 };
 
 document.getElementById('clear-cart').onclick = function () {
+  cartSyncEpoch++;
   cartQuantities = {};
   document.getElementById('coupon').value = '';
   document.getElementById('customer').value = '';
@@ -494,8 +600,15 @@ document.getElementById('clear-cart').onclick = function () {
   document.getElementById('walkin-name-group').style.display = '';
   document.getElementById('msg').className = '';
   document.getElementById('msg').innerHTML = '';
-  renderCatalogTable();
-  updateCartPreview();
+  post('/api/cart/clear', { cartId: cartId }, function (status, res) {
+    if (res && res.products) {
+      allProducts = res.products;
+    }
+    renderCatalogTable();
+    renderInventoryAuditTable();
+    updateCartPreview();
+    loadDashboardSummary();
+  });
 };
 
 document.getElementById('place').onclick = function () {
@@ -509,6 +622,7 @@ document.getElementById('place').onclick = function () {
 
   var selectedCustId = document.getElementById('customer-select').value;
   var payload = {
+    cartId: cartId,
     items: items,
     customerId: selectedCustId ? Number(selectedCustId) : null,
     customer: document.getElementById('customer').value,
@@ -519,6 +633,7 @@ document.getElementById('place').onclick = function () {
 
   post('/api/orders', payload, function (status, res) {
     if (status === 201) {
+      cartSyncEpoch++;
       cartQuantities = {};
       msg.className = 'ok';
       msg.innerHTML = '<strong>Order #' + res.id + ' placed!</strong> Ledger Total: ' + fmtMoney(res.total) +
@@ -572,8 +687,22 @@ document.getElementById('btn-record-settlement').onclick = function () {
   });
 };
 
+function loadCartAndProducts() {
+  get('/api/cart/' + encodeURIComponent(cartId), function (data) {
+    if (data && data.products) {
+      allProducts = data.products;
+      syncCartMapFromItems(data.items || []);
+      renderCatalogTable();
+      renderInventoryAuditTable();
+      updateCartPreview();
+    } else {
+      loadProducts();
+    }
+  });
+}
+
 // Initial boot
-loadProducts();
+loadCartAndProducts();
 loadCustomersDropdown();
 loadDashboardSummary();
 loadGstReconciliation();

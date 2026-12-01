@@ -574,9 +574,29 @@ body {
 .cart-mini-item {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
-  padding: 4px 0;
+  padding: 6px 0;
   border-bottom: 1px dashed #e2e8f0;
+}
+
+.cart-mini-stock {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.cart-mini-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.btn-xs {
+  padding: 2px 6px;
+  font-size: 11px;
 }
 
 .cart-totals {

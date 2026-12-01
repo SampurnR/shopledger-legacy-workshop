@@ -54,7 +54,8 @@ router.post('/orders', function (req, res) {
     });
   }
 
-  var stock = inventory.check(db.products, items);
+  var cartId = body.cartId ? String(body.cartId).trim() : '';
+  var stock = inventory.check(db.products, items, db, cartId || null);
   if (!stock.ok) {
     return res.status(409).json({ error: stock.msg });
   }
@@ -91,6 +92,9 @@ router.post('/orders', function (req, res) {
   }
 
   inventory.reserve(db.products, items);
+  if (cartId) {
+    inventory.consumeCartReservation(db, cartId, items);
+  }
 
   var order = orders.add(db, {
     customer: customerName,
