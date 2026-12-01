@@ -15,14 +15,24 @@ router.get('/customers', function (req, res) {
 router.post('/customers/:id/settle', function (req, res) {
   var db = store.read();
   var body = req.body || {};
+  var rawKey = req.get('Idempotency-Key') || body.idempotencyKey || '';
+  var key = rawKey ? String(rawKey).trim() : '';
 
-  // Pass amount directly from request payload
+  if (key) {
+    var existing = ledger.findSettlementByIdempotencyKey(db, key);
+    if (existing) {
+      var cust = ledger.findCustomer(db, existing.customerId);
+      return res.status(200).json({ ok: true, settlement: existing, customer: cust, duplicate: true });
+    }
+  }
+
   var result = ledger.recordSettlement(
     db,
     req.params.id,
     body.amount,
     body.mode || 'upi',
-    body.note || ''
+    body.note || '',
+    key || undefined
   );
 
   if (!result.ok) {
@@ -32,7 +42,7 @@ router.post('/customers/:id/settle', function (req, res) {
   store.appendAudit(
     db,
     'KHATA_SETTLEMENT',
-    result.customer.name + ' settled ₹' + body.amount + ' via ' + (body.mode || 'upi').toUpperCase()
+    result.customer.name + ' settled ₹' + result.settlement.amount.toFixed(2) + ' via ' + (body.mode || 'upi').toUpperCase()
   );
   store.write(db);
 

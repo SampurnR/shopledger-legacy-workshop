@@ -331,7 +331,7 @@ function renderKhataTable(customers, settlements) {
       '<td class="r">' + fmtMoney(c.creditLimit) + '</td>' +
       '<td class="r">' + fmtMoney(c.openingBalance) + '</td>' +
       '<td class="r">' + fmtMoney(c.totalBilled) + '</td>' +
-      '<td class="r">' + String(c.totalSettled) + '</td>' +
+      '<td class="r">' + fmtMoney(c.totalSettled) + '</td>' +
       '<td class="r"><strong style="color:' + balColor + '">' + fmtMoney(c.balance) + '</strong></td>' +
       '<td class="r"><button type="button" class="btn btn-ghost btn-sm" onclick="prefillSettlement(' + c.id + ')">Settle</button></td>' +
       '</tr>';
@@ -350,6 +350,7 @@ function renderKhataTable(customers, settlements) {
 }
 
 window.prefillSettlement = function (customerId) {
+  settlementIdempotencyKey = null;
   document.getElementById('settle-customer').value = String(customerId);
   document.getElementById('settle-amount').focus();
 };
@@ -546,19 +547,56 @@ document.getElementById('btn-reset-orders').onclick = function () {
   loadOrders();
 };
 
+var isRecordingSettlement = false;
+var settlementIdempotencyKey = null;
+
+function makeSettlementKey() {
+  return 'stl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+document.getElementById('settle-customer').onchange = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-amount').oninput = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-mode').onchange = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-note').oninput = function () { settlementIdempotencyKey = null; };
+
 document.getElementById('btn-record-settlement').onclick = function () {
+  if (isRecordingSettlement) return;
+
   var custId = document.getElementById('settle-customer').value;
   var amount = document.getElementById('settle-amount').value; // string from input
   var mode = document.getElementById('settle-mode').value;
   var note = document.getElementById('settle-note').value;
   var khataMsg = document.getElementById('khata-msg');
 
+  var numericAmount = Number(amount);
+  if (amount === '' || !isFinite(numericAmount) || Math.round((numericAmount + 1e-9) * 100) <= 0) {
+    khataMsg.className = 'err';
+    khataMsg.textContent = 'Settlement amount must be at least ₹0.01';
+    return;
+  }
+
+  var btn = document.getElementById('btn-record-settlement');
+  isRecordingSettlement = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Recording...';
+  }
+  settlementIdempotencyKey = settlementIdempotencyKey || makeSettlementKey();
+
   post('/api/customers/' + custId + '/settle', {
     amount: amount,
     mode: mode,
-    note: note
+    note: note,
+    idempotencyKey: settlementIdempotencyKey
   }, function (status, res) {
-    if (status === 201) {
+    isRecordingSettlement = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Record Payment Settlement';
+    }
+
+    if (status === 201 || status === 200) {
+      settlementIdempotencyKey = null;
       khataMsg.className = 'ok';
       khataMsg.textContent = 'Recorded settlement for ' + res.customer.name + '. Updated balance: ' + fmtMoney(res.customer.balance);
       document.getElementById('settle-amount').value = '';
@@ -566,6 +604,9 @@ document.getElementById('btn-record-settlement').onclick = function () {
       loadCustomersDropdown();
       loadDashboardSummary();
     } else {
+      if (status >= 400) {
+        settlementIdempotencyKey = null;
+      }
       khataMsg.className = 'err';
       khataMsg.textContent = (res && res.error) ? res.error : 'Failed to record settlement';
     }
