@@ -2,10 +2,19 @@ var allProducts = [];
 var cartQuantities = {}; // productId -> qty
 var activeCategory = 'all';
 var customersList = [];
+var previewRequestSeq = 0;
+var isPlacingOrder = false;
+var checkoutIdempotencyKey = null;
+var inFlightOrders = {};
+
+function makeIdempotencyKey(prefix) {
+  return (prefix || 'req') + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+}
 
 function get(url, cb) {
   var x = new XMLHttpRequest();
   x.open('GET', url);
+  x.timeout = 15000;
   x.onload = function () {
     try {
       cb(JSON.parse(x.responseText), x.status);
@@ -13,13 +22,27 @@ function get(url, cb) {
       cb(null, x.status);
     }
   };
-  x.send();
+  x.onerror = function () {
+    cb(null, 0);
+  };
+  x.ontimeout = function () {
+    cb(null, 0);
+  };
+  try {
+    x.send();
+  } catch (e) {
+    cb(null, 0);
+  }
 }
 
-function post(url, data, cb) {
+function post(url, data, cb, idempotencyKey) {
   var x = new XMLHttpRequest();
   x.open('POST', url);
+  x.timeout = 15000;
   x.setRequestHeader('Content-Type', 'application/json');
+  if (idempotencyKey) {
+    x.setRequestHeader('Idempotency-Key', idempotencyKey);
+  }
   x.onload = function () {
     var parsed = {};
     try {
@@ -29,7 +52,17 @@ function post(url, data, cb) {
     }
     cb(x.status, parsed);
   };
-  x.send(JSON.stringify(data));
+  x.onerror = function () {
+    cb(0, { error: 'Network error: unable to reach ShopLedger server. Please retry.' });
+  };
+  x.ontimeout = function () {
+    cb(0, { error: 'Request timed out. Please check the server and retry.' });
+  };
+  try {
+    x.send(JSON.stringify(data));
+  } catch (e) {
+    cb(0, { error: 'Network error: request could not be sent.' });
+  }
 }
 
 function fmtMoney(n) {
@@ -128,6 +161,8 @@ function renderCatalogTable() {
 }
 
 window.stepQty = function (productId, delta) {
+  if (isPlacingOrder) return;
+  checkoutIdempotencyKey = null;
   var current = parseInt(cartQuantities[productId] || 0, 10);
   var next = Math.max(0, current + delta);
   cartQuantities[productId] = next;
@@ -137,8 +172,24 @@ window.stepQty = function (productId, delta) {
 };
 
 window.onQtyInput = function (productId, rawVal) {
-  var val = parseInt(rawVal, 10);
-  if (isNaN(val) || val < 0) val = 0;
+  if (isPlacingOrder) {
+    var curInput = document.getElementById('qty-' + productId);
+    if (curInput) curInput.value = cartQuantities[productId] || 0;
+    return;
+  }
+  checkoutIdempotencyKey = null;
+  var trimmed = rawVal === '' ? '0' : String(rawVal == null ? '' : rawVal).trim();
+  var val = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+  if (!Number.isSafeInteger(val) || val < 0) {
+    var input = document.getElementById('qty-' + productId);
+    if (input) input.value = cartQuantities[productId] || 0;
+    var msg = document.getElementById('msg');
+    if (msg) {
+      msg.className = 'err';
+      msg.textContent = 'Enter a whole number of units.';
+    }
+    return;
+  }
   cartQuantities[productId] = val;
   updateCartPreview();
 };
@@ -161,6 +212,7 @@ function getSelectedCartItems() {
 }
 
 function updateCartPreview() {
+  var reqId = ++previewRequestSeq;
   var items = getSelectedCartItems();
   var countEl = document.getElementById('cart-count');
   var listEl = document.getElementById('cart-items-list');
@@ -180,6 +232,7 @@ function updateCartPreview() {
     document.getElementById('preview-discount').textContent = '-₹0.00';
     document.getElementById('preview-tax').textContent = '₹0.00';
     document.getElementById('preview-total').textContent = '₹0.00';
+    feedbackEl.className = 'field-hint';
     feedbackEl.textContent = '';
     return;
   }
@@ -196,7 +249,15 @@ function updateCartPreview() {
   listEl.innerHTML = miniHtml;
 
   post('/api/pricing/preview', { items: items, coupon: couponCode }, function (status, res) {
-    if (!res || !res.totals) return;
+    if (reqId !== previewRequestSeq) return;
+    if (!getSelectedCartItems().length) return;
+
+    if (status !== 200 || !res || !res.totals) {
+      feedbackEl.className = 'field-hint err';
+      feedbackEl.textContent = (res && res.error) ? res.error : 'Unable to calculate cart preview';
+      return;
+    }
+
     var t = res.totals;
     document.getElementById('preview-subtotal').textContent = fmtMoney(t.subtotal);
     document.getElementById('preview-discount').textContent = '-' + fmtMoney(t.discount);
@@ -212,6 +273,7 @@ function updateCartPreview() {
         feedbackEl.textContent = res.couponStatus.error;
       }
     } else {
+      feedbackEl.className = 'field-hint';
       feedbackEl.textContent = '';
     }
   });
@@ -271,8 +333,11 @@ function loadOrders() {
       }).join(', ');
 
       var st = o.status || 'completed';
+      var dispatchBtn = st === 'pending'
+        ? ' <button type="button" class="btn btn-ghost btn-sm" onclick="dispatchOrder(' + o.id + ', this)">Dispatch</button>'
+        : '';
       var cancelBtn = st !== 'cancelled'
-        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ')">Cancel</button>'
+        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ', this)">Cancel</button>'
         : '';
 
       html += '<tr>' +
@@ -289,6 +354,7 @@ function loadOrders() {
         '<td><span class="status-pill ' + st + '">' + st + '</span></td>' +
         '<td class="r" style="white-space:nowrap">' +
         '<a class="btn-link" href="/orders/' + o.id + '/invoice" target="_blank">Invoice &nearr;</a>' +
+        dispatchBtn +
         cancelBtn +
         '</td>' +
         '</tr>';
@@ -302,9 +368,42 @@ function loadOrders() {
   });
 }
 
-window.cancelOrder = function (orderId) {
+window.dispatchOrder = function (orderId, btnEl) {
+  if (inFlightOrders[orderId]) return;
+  inFlightOrders[orderId] = true;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Dispatching...';
+  }
+  var msgEl = document.getElementById('orders-action-msg');
+  post('/api/orders/' + orderId + '/dispatch', {}, function (status, res) {
+    delete inFlightOrders[orderId];
+    if (status === 200) {
+      msgEl.className = 'ok';
+      msgEl.textContent = 'Order #' + orderId + ' has been dispatched.';
+      loadOrders();
+      loadDashboardSummary();
+    } else {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = 'Dispatch';
+      }
+      msgEl.className = 'err';
+      msgEl.textContent = (res && res.error) ? res.error : 'Failed to dispatch order';
+    }
+  });
+};
+
+window.cancelOrder = function (orderId, btnEl) {
+  if (inFlightOrders[orderId]) return;
+  inFlightOrders[orderId] = true;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Cancelling...';
+  }
   var msgEl = document.getElementById('orders-action-msg');
   post('/api/orders/' + orderId + '/cancel', { reason: 'Cancelled from Order Register' }, function (status, res) {
+    delete inFlightOrders[orderId];
     if (status === 200) {
       msgEl.className = 'ok';
       msgEl.textContent = 'Order #' + orderId + ' has been marked as cancelled and inventory release was triggered.';
@@ -313,6 +412,10 @@ window.cancelOrder = function (orderId) {
       loadCustomersDropdown();
       loadDashboardSummary();
     } else {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = 'Cancel';
+      }
       msgEl.className = 'err';
       msgEl.textContent = (res && res.error) ? res.error : 'Failed to cancel order';
     }
@@ -350,6 +453,7 @@ function renderKhataTable(customers, settlements) {
 }
 
 window.prefillSettlement = function (customerId) {
+  settlementIdempotencyKey = null;
   document.getElementById('settle-customer').value = String(customerId);
   document.getElementById('settle-amount').focus();
 };
@@ -467,16 +571,19 @@ for (var cIdx = 0; cIdx < catButtons.length; cIdx++) {
 var promoChips = document.querySelectorAll('#promo-chips .promo-chip');
 for (var pIdx = 0; pIdx < promoChips.length; pIdx++) {
   promoChips[pIdx].onclick = function () {
+    checkoutIdempotencyKey = null;
     document.getElementById('coupon').value = this.getAttribute('data-code');
     updateCartPreview();
   };
 }
 
 document.getElementById('coupon').oninput = function () {
+  checkoutIdempotencyKey = null;
   updateCartPreview();
 };
 
 document.getElementById('customer-select').onchange = function () {
+  checkoutIdempotencyKey = null;
   var val = this.value;
   var walkinGroup = document.getElementById('walkin-name-group');
   if (val) {
@@ -486,8 +593,14 @@ document.getElementById('customer-select').onchange = function () {
   }
 };
 
+document.getElementById('customer').oninput = function () { checkoutIdempotencyKey = null; };
+document.getElementById('payment-mode').onchange = function () { checkoutIdempotencyKey = null; };
+document.getElementById('order-status').onchange = function () { checkoutIdempotencyKey = null; };
+
 document.getElementById('clear-cart').onclick = function () {
+  if (isPlacingOrder) return;
   cartQuantities = {};
+  checkoutIdempotencyKey = null;
   document.getElementById('coupon').value = '';
   document.getElementById('customer').value = '';
   document.getElementById('customer-select').value = '';
@@ -499,6 +612,7 @@ document.getElementById('clear-cart').onclick = function () {
 };
 
 document.getElementById('place').onclick = function () {
+  if (isPlacingOrder) return;
   var items = getSelectedCartItems();
   var msg = document.getElementById('msg');
   if (!items.length) {
@@ -507,6 +621,14 @@ document.getElementById('place').onclick = function () {
     return;
   }
 
+  var btn = document.getElementById('place');
+  isPlacingOrder = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Placing Order...';
+  }
+
+  checkoutIdempotencyKey = checkoutIdempotencyKey || makeIdempotencyKey('ord');
   var selectedCustId = document.getElementById('customer-select').value;
   var payload = {
     items: items,
@@ -514,12 +636,20 @@ document.getElementById('place').onclick = function () {
     customer: document.getElementById('customer').value,
     paymentMode: document.getElementById('payment-mode').value,
     status: document.getElementById('order-status').value,
-    coupon: document.getElementById('coupon').value
+    coupon: document.getElementById('coupon').value,
+    idempotencyKey: checkoutIdempotencyKey
   };
 
   post('/api/orders', payload, function (status, res) {
-    if (status === 201) {
+    isPlacingOrder = false;
+    if (btn) {
+      btn.disabled = false;
+    }
+
+    if (status === 201 || status === 200) {
       cartQuantities = {};
+      checkoutIdempotencyKey = null;
+      if (btn) btn.textContent = 'Place Order & Commit Stock';
       msg.className = 'ok';
       msg.innerHTML = '<strong>Order #' + res.id + ' placed!</strong> Ledger Total: ' + fmtMoney(res.total) +
         ' &middot; <a href="/orders/' + res.id + '/invoice" target="_blank">Open GST Invoice &nearr;</a>';
@@ -527,11 +657,18 @@ document.getElementById('place').onclick = function () {
       updateCartPreview();
       loadDashboardSummary();
       loadCustomersDropdown();
-    } else {
+    } else if (status >= 400) {
+      checkoutIdempotencyKey = null;
+      if (btn) btn.textContent = 'Place Order & Commit Stock';
       msg.className = 'err';
       msg.innerHTML = (res && res.error) ? res.error : 'Order failed';
+    } else {
+      // Network error or timeout: keep checkoutIdempotencyKey so retrying confirms/deduplicates safely
+      if (btn) btn.textContent = 'Retry Place Order';
+      msg.className = 'err';
+      msg.innerHTML = (res && res.error) ? res.error : 'Network error. Retry to confirm order.';
     }
-  });
+  }, checkoutIdempotencyKey);
 };
 
 document.getElementById('btn-filter-orders').onclick = function () {
@@ -546,19 +683,56 @@ document.getElementById('btn-reset-orders').onclick = function () {
   loadOrders();
 };
 
+var isRecordingSettlement = false;
+var settlementIdempotencyKey = null;
+
+function makeSettlementKey() {
+  return 'stl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+document.getElementById('settle-customer').onchange = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-amount').oninput = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-mode').onchange = function () { settlementIdempotencyKey = null; };
+document.getElementById('settle-note').oninput = function () { settlementIdempotencyKey = null; };
+
 document.getElementById('btn-record-settlement').onclick = function () {
+  if (isRecordingSettlement) return;
+
   var custId = document.getElementById('settle-customer').value;
   var amount = document.getElementById('settle-amount').value; // string from input
   var mode = document.getElementById('settle-mode').value;
   var note = document.getElementById('settle-note').value;
   var khataMsg = document.getElementById('khata-msg');
 
+  var numericAmount = Number(amount);
+  if (amount === '' || !isFinite(numericAmount) || Math.round((numericAmount + 1e-9) * 100) <= 0) {
+    khataMsg.className = 'err';
+    khataMsg.textContent = 'Settlement amount must be at least ₹0.01';
+    return;
+  }
+
+  var btn = document.getElementById('btn-record-settlement');
+  isRecordingSettlement = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Recording...';
+  }
+  settlementIdempotencyKey = settlementIdempotencyKey || makeSettlementKey();
+
   post('/api/customers/' + custId + '/settle', {
     amount: amount,
     mode: mode,
-    note: note
+    note: note,
+    idempotencyKey: settlementIdempotencyKey
   }, function (status, res) {
-    if (status === 201) {
+    isRecordingSettlement = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Record Payment Settlement';
+    }
+
+    if (status === 201 || status === 200) {
+      settlementIdempotencyKey = null;
       khataMsg.className = 'ok';
       khataMsg.textContent = 'Recorded settlement for ' + res.customer.name + '. Updated balance: ' + fmtMoney(res.customer.balance);
       document.getElementById('settle-amount').value = '';
@@ -566,10 +740,13 @@ document.getElementById('btn-record-settlement').onclick = function () {
       loadCustomersDropdown();
       loadDashboardSummary();
     } else {
+      if (status >= 400) {
+        settlementIdempotencyKey = null;
+      }
       khataMsg.className = 'err';
       khataMsg.textContent = (res && res.error) ? res.error : 'Failed to record settlement';
     }
-  });
+  }, settlementIdempotencyKey);
 };
 
 // Initial boot
