@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1660" height="984" viewBox="0 0 1660 984" role="img" aria-labelledby="title desc">
+<title id="title">ShopLedger architecture and order placement</title>
+<desc id="desc">The browser sends requests to Express in server.js. Four routers under /api use library modules for billing, inventory, credit accounts and reports. config.js supplies settings and lib/store.js persists data in data/db.json. The numbered sequence traces an order from checkout to the HTTP response.</desc>
+<defs>
+<marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#657783"/></marker>
+<marker id="teal" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#137065"/></marker>
+</defs>
+<style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#182e39}.title{font-size:44px;font-weight:700}.section{font-size:30px;font-weight:700}.kicker{font-size:14px;font-weight:700;letter-spacing:1.7px;fill:#22685e}.name,.file,.op{font-family:Consolas,'DejaVu Sans Mono',monospace}.name{font-size:23px;font-weight:700}.file{font-size:19px;font-weight:600}.body{font-size:18px}.hint{font-size:16px;fill:#48606b}.op{font-size:15px;fill:#26655f}.step{font-size:21px;font-weight:650}.num{font-size:18px;fill:white;font-weight:700;text-anchor:middle}</style>
+<rect x="0" y="0" width="1660" height="984" rx="0" fill="#f6f8f7" stroke="none"/>
+<text x="44" y="70" class="title">ShopLedger architecture</text>
+<path d="M44 96h1570" stroke="#cfdbdb"/>
+<rect x="44" y="130" width="310" height="158" rx="12" fill="white" stroke="#b9caca"/>
+<text x="64" y="161" class="kicker">BROWSER UI</text>
+<text x="64" y="196" class="file">public/index.html</text>
+<text x="64" y="227" class="file">public/js/app.js</text>
+<text x="64" y="258" class="file">public/css/style.css</text>
+<path d="M188 290v57" fill="none" stroke="#657783" stroke-width="2" marker-end="url(#slate)"/>
+<text x="201" y="325" class="hint">HTTP</text>
+<rect x="44" y="351" width="310" height="162" rx="12" fill="white" stroke="#b9caca"/>
+<text x="64" y="385" class="kicker">EXPRESS</text>
+<text x="64" y="424" class="name">server.js</text>
+<text x="64" y="460" class="hint">Serves UI files and dispatches</text>
+<text x="64" y="484" class="hint">API and invoice requests.</text>
+<rect x="418" y="130" width="300" height="383" rx="12" fill="white" stroke="#b9caca"/>
+<text x="438" y="164" class="kicker">ROUTERS  ·  /api</text>
+<text x="438" y="202" class="name">routes/</text>
+<text x="438" y="243" class="file">products.js</text>
+<text x="438" y="267" class="hint">Catalog and active coupons</text>
+<path d="M438 280h260" stroke="#cfdbdb"/>
+<text x="438" y="313" class="file">orders.js</text>
+<text x="438" y="337" class="hint">Place, find and cancel orders</text>
+<path d="M438 350h260" stroke="#cfdbdb"/>
+<text x="438" y="383" class="file">customers.js</text>
+<text x="438" y="407" class="hint">Accounts and repayments</text>
+<path d="M438 420h260" stroke="#cfdbdb"/>
+<text x="438" y="453" class="file">reports.js</text>
+<text x="438" y="477" class="hint">Reports, preview and export</text>
+<path d="M355 426h58" fill="none" stroke="#657783" stroke-width="2" marker-end="url(#slate)"/>
+<path d="M719 308h48" fill="none" stroke="#657783" stroke-width="2" marker-end="url(#slate)"/>
+<rect x="772" y="130" width="510" height="383" rx="12" fill="white" stroke="#b9caca"/>
+<text x="792" y="164" class="kicker">BUSINESS LOGIC AND STORAGE</text>
+<text x="792" y="202" class="name">lib/</text>
+<text x="792" y="233" class="file">inventory.js</text>
+<text x="980" y="233" class="hint">Stock checks and adjustments</text>
+<text x="792" y="261.7" class="file">pricing.js</text>
+<text x="980" y="261.7" class="hint">Order totals</text>
+<text x="792" y="290.4" class="file">coupons.js</text>
+<text x="980" y="290.4" class="hint">Discount rules</text>
+<text x="792" y="319.1" class="file">tax.js</text>
+<text x="980" y="319.1" class="hint">GST rates and split</text>
+<text x="792" y="347.8" class="file">ledger.js</text>
+<text x="980" y="347.8" class="hint">Khata balances</text>
+<text x="792" y="376.5" class="file">orders.js</text>
+<text x="980" y="376.5" class="hint">Order records</text>
+<text x="792" y="405.2" class="file">dates.js</text>
+<text x="980" y="405.2" class="hint">Date helpers</text>
+<text x="792" y="433.9" class="file">invoice.js</text>
+<text x="980" y="433.9" class="hint">Printable invoice</text>
+<text x="792" y="462.6" class="file">reports.js</text>
+<text x="980" y="462.6" class="hint">Dashboard and reconciliation</text>
+<text x="792" y="491.3" class="file">store.js</text>
+<text x="980" y="491.3" class="hint">JSON reads, writes and audit</text>
+<rect x="1334" y="130" width="282" height="156" rx="12" fill="white" stroke="#b9caca"/>
+<text x="1354" y="163" class="kicker">SETTINGS</text>
+<text x="1354" y="202" class="name">config.js</text>
+<text x="1354" y="239" class="hint">Shop, port, tax, coupons</text>
+<text x="1354" y="262" class="hint">and inventory defaults</text>
+<path d="M1332 205h-46" fill="none" stroke="#657783" stroke-width="2" marker-end="url(#slate)"/>
+<rect x="1334" y="397" width="282" height="116" rx="12" fill="white" stroke="#b9caca"/>
+<text x="1354" y="430" class="kicker">PERSISTENCE</text>
+<text x="1354" y="465" class="name">data/db.json</text>
+<text x="1354" y="492" class="hint">Read and written by store.js</text>
+<path d="M1283 491h47" fill="none" stroke="#657783" stroke-width="2" marker-end="url(#slate)"/>
+<path d="M44 550h1572" stroke="#cfdbdb"/>
+<text x="44" y="598" class="section">Placing an order</text>
+<text x="44" y="629" class="hint">Follow the numbers from the cashier’s click to the saved order and browser response.</text>
+<rect x="44" y="651" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="75" cy="682" r="17" fill="#137065"/>
+<text x="75" y="688" class="num">1</text>
+<text x="105" y="689" class="step">Submit the cart</text>
+<text x="64" y="726" class="body">The browser sends items, customer and payment mode.</text>
+<text x="64" y="754" class="op">public/js/app.js → POST /api/orders</text>
+<rect x="586" y="651" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="617" cy="682" r="17" fill="#137065"/>
+<text x="617" y="688" class="num">2</text>
+<text x="647" y="689" class="step">Read the catalog and check stock</text>
+<text x="606" y="726" class="body">Use stored prices and check available quantities.</text>
+<text x="606" y="754" class="op">routes/orders.js → store.read → inventory.check</text>
+<rect x="1128" y="651" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="1159" cy="682" r="17" fill="#137065"/>
+<text x="1159" y="688" class="num">3</text>
+<text x="1189" y="689" class="step">Price the order</text>
+<text x="1148" y="726" class="body">Validate the coupon and tax each discounted line.</text>
+<text x="1148" y="754" class="op">coupons.validate → pricing.computeTotals</text>
+<rect x="1128" y="825" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="1159" cy="856" r="17" fill="#137065"/>
+<text x="1159" y="862" class="num">4</text>
+<text x="1189" y="863" class="step">Check credit for khata orders</text>
+<text x="1148" y="900" class="body">Check the customer’s limit and add the amount owed.</text>
+<text x="1148" y="928" class="op">ledger.chargeOrderToKhata</text>
+<rect x="586" y="825" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="617" cy="856" r="17" fill="#137065"/>
+<text x="617" y="862" class="num">5</text>
+<text x="647" y="863" class="step">Deduct stock and record the order</text>
+<text x="606" y="900" class="body">Assign the next order ID and the order date.</text>
+<text x="606" y="928" class="op">inventory.reserve → orders.add</text>
+<rect x="44" y="825" width="486" height="121" rx="12" fill="#fff" stroke="#b9caca"/>
+<circle cx="75" cy="856" r="17" fill="#137065"/>
+<text x="75" y="862" class="num">6</text>
+<text x="105" y="863" class="step">Save and respond</text>
+<text x="64" y="900" class="body">Log the sale, save the JSON and return the order.</text>
+<text x="64" y="928" class="op">store.appendAudit → store.write → HTTP 201</text>
+<path d="M532 713h50" fill="none" stroke="#137065" stroke-width="2" marker-end="url(#teal)"/>
+<path d="M1074 713h50" fill="none" stroke="#137065" stroke-width="2" marker-end="url(#teal)"/>
+<path d="M1371 775v46" fill="none" stroke="#137065" stroke-width="2" marker-end="url(#teal)"/>
+<path d="M1126 885h-50" fill="none" stroke="#137065" stroke-width="2" marker-end="url(#teal)"/>
+<path d="M584 885h-50" fill="none" stroke="#137065" stroke-width="2" marker-end="url(#teal)"/>
+</svg>
