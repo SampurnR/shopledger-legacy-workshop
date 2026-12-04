@@ -2,10 +2,18 @@ var allProducts = [];
 var cartQuantities = {}; // productId -> qty
 var activeCategory = 'all';
 var customersList = [];
+var previewRequestId = 0;
+var isPlacingOrder = false;
+var isSettling = false;
+
+function generateRequestKey(prefix) {
+  return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+}
 
 function get(url, cb) {
   var x = new XMLHttpRequest();
   x.open('GET', url);
+  x.timeout = 15000;
   x.onload = function () {
     try {
       cb(JSON.parse(x.responseText), x.status);
@@ -13,13 +21,26 @@ function get(url, cb) {
       cb(null, x.status);
     }
   };
+  x.onerror = function () {
+    cb(null, 0);
+  };
+  x.ontimeout = function () {
+    cb(null, 0);
+  };
   x.send();
 }
 
-function post(url, data, cb) {
+function post(url, data, cb, headers) {
   var x = new XMLHttpRequest();
   x.open('POST', url);
+  x.timeout = 15000;
   x.setRequestHeader('Content-Type', 'application/json');
+  if (headers) {
+    var keys = Object.keys(headers);
+    for (var i = 0; i < keys.length; i++) {
+      x.setRequestHeader(keys[i], headers[keys[i]]);
+    }
+  }
   x.onload = function () {
     var parsed = {};
     try {
@@ -28,6 +49,12 @@ function post(url, data, cb) {
       parsed = { error: x.responseText || 'Request failed' };
     }
     cb(x.status, parsed);
+  };
+  x.onerror = function () {
+    cb(0, { error: 'Network error: unable to reach server' });
+  };
+  x.ontimeout = function () {
+    cb(0, { error: 'Request timed out. Please try again.' });
   };
   x.send(JSON.stringify(data));
 }
@@ -161,6 +188,7 @@ function getSelectedCartItems() {
 }
 
 function updateCartPreview() {
+  var reqId = ++previewRequestId;
   var items = getSelectedCartItems();
   var countEl = document.getElementById('cart-count');
   var listEl = document.getElementById('cart-items-list');
@@ -196,7 +224,14 @@ function updateCartPreview() {
   listEl.innerHTML = miniHtml;
 
   post('/api/pricing/preview', { items: items, coupon: couponCode }, function (status, res) {
-    if (!res || !res.totals) return;
+    if (reqId !== previewRequestId) return;
+    if (status < 200 || status >= 300 || !res || !res.totals) {
+      if (res && res.error) {
+        feedbackEl.className = 'field-hint err';
+        feedbackEl.textContent = res.error;
+      }
+      return;
+    }
     var t = res.totals;
     document.getElementById('preview-subtotal').textContent = fmtMoney(t.subtotal);
     document.getElementById('preview-discount').textContent = '-' + fmtMoney(t.discount);
@@ -271,8 +306,11 @@ function loadOrders() {
       }).join(', ');
 
       var st = o.status || 'completed';
+      var dispatchBtn = st === 'pending'
+        ? ' <button type="button" class="btn btn-secondary btn-sm" onclick="completeOrder(' + o.id + ', this)">Dispatch</button>'
+        : '';
       var cancelBtn = st !== 'cancelled'
-        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ')">Cancel</button>'
+        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ', this)">Cancel</button>'
         : '';
 
       html += '<tr>' +
@@ -289,6 +327,7 @@ function loadOrders() {
         '<td><span class="status-pill ' + st + '">' + st + '</span></td>' +
         '<td class="r" style="white-space:nowrap">' +
         '<a class="btn-link" href="/orders/' + o.id + '/invoice" target="_blank">Invoice &nearr;</a>' +
+        dispatchBtn +
         cancelBtn +
         '</td>' +
         '</tr>';
@@ -302,9 +341,28 @@ function loadOrders() {
   });
 }
 
-window.cancelOrder = function (orderId) {
+window.completeOrder = function (orderId, btn) {
   var msgEl = document.getElementById('orders-action-msg');
+  if (btn) btn.disabled = true;
+  post('/api/orders/' + orderId + '/complete', {}, function (status, res) {
+    if (btn) btn.disabled = false;
+    if (status === 200) {
+      msgEl.className = 'ok';
+      msgEl.textContent = 'Order #' + orderId + ' has been marked as completed (dispatched).';
+      loadOrders();
+      loadDashboardSummary();
+    } else {
+      msgEl.className = 'err';
+      msgEl.textContent = (res && res.error) ? res.error : 'Failed to mark order completed';
+    }
+  });
+};
+
+window.cancelOrder = function (orderId, btn) {
+  var msgEl = document.getElementById('orders-action-msg');
+  if (btn) btn.disabled = true;
   post('/api/orders/' + orderId + '/cancel', { reason: 'Cancelled from Order Register' }, function (status, res) {
+    if (btn) btn.disabled = false;
     if (status === 200) {
       msgEl.className = 'ok';
       msgEl.textContent = 'Order #' + orderId + ' has been marked as cancelled and inventory release was triggered.';
@@ -499,6 +557,8 @@ document.getElementById('clear-cart').onclick = function () {
 };
 
 document.getElementById('place').onclick = function () {
+  if (isPlacingOrder) return;
+
   var items = getSelectedCartItems();
   var msg = document.getElementById('msg');
   if (!items.length) {
@@ -506,6 +566,12 @@ document.getElementById('place').onclick = function () {
     msg.innerHTML = 'Pick at least one item from the catalog';
     return;
   }
+
+  var btn = document.getElementById('place');
+  var originalText = btn.textContent;
+  isPlacingOrder = true;
+  btn.disabled = true;
+  btn.textContent = 'Placing Order...';
 
   var selectedCustId = document.getElementById('customer-select').value;
   var payload = {
@@ -518,7 +584,11 @@ document.getElementById('place').onclick = function () {
   };
 
   post('/api/orders', payload, function (status, res) {
-    if (status === 201) {
+    isPlacingOrder = false;
+    btn.disabled = false;
+    btn.textContent = originalText;
+
+    if (status === 201 || status === 200) {
       cartQuantities = {};
       msg.className = 'ok';
       msg.innerHTML = '<strong>Order #' + res.id + ' placed!</strong> Ledger Total: ' + fmtMoney(res.total) +
@@ -531,7 +601,7 @@ document.getElementById('place').onclick = function () {
       msg.className = 'err';
       msg.innerHTML = (res && res.error) ? res.error : 'Order failed';
     }
-  });
+  }, { 'Idempotency-Key': generateRequestKey('ord') });
 };
 
 document.getElementById('btn-filter-orders').onclick = function () {
@@ -547,18 +617,41 @@ document.getElementById('btn-reset-orders').onclick = function () {
 };
 
 document.getElementById('btn-record-settlement').onclick = function () {
+  if (isSettling) return;
+
   var custId = document.getElementById('settle-customer').value;
-  var amount = document.getElementById('settle-amount').value; // string from input
+  var amount = Number(document.getElementById('settle-amount').value);
   var mode = document.getElementById('settle-mode').value;
   var note = document.getElementById('settle-note').value;
   var khataMsg = document.getElementById('khata-msg');
+
+  if (!custId) {
+    khataMsg.className = 'err';
+    khataMsg.textContent = 'Select a customer account';
+    return;
+  }
+  if (!isFinite(amount) || amount <= 0) {
+    khataMsg.className = 'err';
+    khataMsg.textContent = 'Settlement amount must be greater than zero';
+    return;
+  }
+
+  var btn = document.getElementById('btn-record-settlement');
+  var originalText = btn.textContent;
+  isSettling = true;
+  btn.disabled = true;
+  btn.textContent = 'Recording Settlement...';
 
   post('/api/customers/' + custId + '/settle', {
     amount: amount,
     mode: mode,
     note: note
   }, function (status, res) {
-    if (status === 201) {
+    isSettling = false;
+    btn.disabled = false;
+    btn.textContent = originalText;
+
+    if (status === 201 || status === 200) {
       khataMsg.className = 'ok';
       khataMsg.textContent = 'Recorded settlement for ' + res.customer.name + '. Updated balance: ' + fmtMoney(res.customer.balance);
       document.getElementById('settle-amount').value = '';
@@ -569,7 +662,7 @@ document.getElementById('btn-record-settlement').onclick = function () {
       khataMsg.className = 'err';
       khataMsg.textContent = (res && res.error) ? res.error : 'Failed to record settlement';
     }
-  });
+  }, { 'Idempotency-Key': generateRequestKey('settle') });
 };
 
 // Initial boot

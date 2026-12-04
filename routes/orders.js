@@ -29,6 +29,16 @@ router.get('/orders/:id', function (req, res) {
 router.post('/orders', function (req, res) {
   var db = store.read();
   var body = req.body || {};
+  var rawKey = req.get('Idempotency-Key') || body.idempotencyKey || '';
+  var scopedKey = rawKey ? ('order:' + String(rawKey).trim()) : '';
+
+  if (scopedKey) {
+    var existing = store.getIdempotency(db, scopedKey);
+    if (existing) {
+      return res.status(200).json(existing);
+    }
+  }
+
   var items = [];
 
   if (!body.items || !body.items.length) {
@@ -105,10 +115,28 @@ router.post('/orders', function (req, res) {
     total: totals.total
   });
 
+  if (scopedKey) {
+    store.setIdempotency(db, scopedKey, order);
+  }
+
   store.appendAudit(db, 'ORDER_CREATED', 'Order #' + order.id + ' (' + customerName + ') ₹' + order.total.toFixed(2));
   store.write(db);
 
   res.status(201).json(order);
+});
+
+router.post('/orders/:id/complete', function (req, res) {
+  var db = store.read();
+  var result = orders.complete(db, req.params.id);
+
+  if (!result.ok) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  store.appendAudit(db, 'ORDER_COMPLETED', 'Order #' + result.order.id + ' marked completed');
+  store.write(db);
+
+  res.json(result.order);
 });
 
 router.post('/orders/:id/cancel', function (req, res) {
