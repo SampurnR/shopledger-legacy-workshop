@@ -1,5 +1,5 @@
 {
-  "nextOrderId": 1009,
+  "nextOrderId": 1013,
   "nextSettlementId": 505,
   "products": [
     {
@@ -10,7 +10,7 @@
       "unit": "bag",
       "hsn": "1006",
       "price": 640,
-      "stock": 18,
+      "stock": 13,
       "reserved": 2,
       "reorderLevel": 10
     },
@@ -22,7 +22,7 @@
       "unit": "pkt",
       "hsn": "0713",
       "price": 165,
-      "stock": 28,
+      "stock": 26,
       "reserved": 0,
       "reorderLevel": 15
     },
@@ -34,7 +34,7 @@
       "unit": "pkt",
       "hsn": "1104",
       "price": 48,
-      "stock": 35,
+      "stock": 32,
       "reserved": 0,
       "reorderLevel": 20
     },
@@ -58,7 +58,7 @@
       "unit": "jar",
       "hsn": "1508",
       "price": 1120,
-      "stock": 9,
+      "stock": 8,
       "reserved": 1,
       "reorderLevel": 8
     },
@@ -449,6 +449,146 @@
       "discount": 0,
       "tax": 90,
       "total": 590
+    },
+    {
+      "id": 1009,
+      "date": "05/12/2026",
+      "customer": "Walk-in",
+      "customerId": null,
+      "paymentMode": "cash",
+      "status": "completed",
+      "items": [
+        {
+          "id": 1,
+          "sku": "GRN-001",
+          "name": "Indrayani Basmati Rice 5kg",
+          "hsn": "1006",
+          "price": 640,
+          "qty": 2
+        },
+        {
+          "id": 5,
+          "sku": "OIL-002",
+          "name": "Cold-Pressed Groundnut Oil 5L",
+          "hsn": "1508",
+          "price": 1120,
+          "qty": 1
+        }
+      ],
+      "coupon": "",
+      "subtotal": 2400,
+      "discount": 0,
+      "tax": 120,
+      "total": 2520
+    },
+    {
+      "id": 1010,
+      "date": "05/12/2026",
+      "customer": "Walk-in",
+      "customerId": null,
+      "paymentMode": "cash",
+      "status": "completed",
+      "items": [
+        {
+          "id": 1,
+          "sku": "GRN-001",
+          "name": "Indrayani Basmati Rice 5kg",
+          "hsn": "1006",
+          "price": 640,
+          "qty": 1
+        },
+        {
+          "id": 2,
+          "sku": "GRN-002",
+          "name": "Unpolished Toor Dal 1kg",
+          "hsn": "0713",
+          "price": 165,
+          "qty": 1
+        },
+        {
+          "id": 3,
+          "sku": "GRN-003",
+          "name": "Kolhapuri Thick Poha 500g",
+          "hsn": "1104",
+          "price": 48,
+          "qty": 1
+        }
+      ],
+      "coupon": "",
+      "subtotal": 853,
+      "discount": 0,
+      "tax": 42.65,
+      "total": 895.65
+    },
+    {
+      "id": 1011,
+      "date": "05/12/2026",
+      "customer": "Walk-in",
+      "customerId": null,
+      "paymentMode": "cash",
+      "status": "completed",
+      "items": [
+        {
+          "id": 1,
+          "sku": "GRN-001",
+          "name": "Indrayani Basmati Rice 5kg",
+          "hsn": "1006",
+          "price": 640,
+          "qty": 1
+        },
+        {
+          "id": 2,
+          "sku": "GRN-002",
+          "name": "Unpolished Toor Dal 1kg",
+          "hsn": "0713",
+          "price": 165,
+          "qty": 1
+        },
+        {
+          "id": 3,
+          "sku": "GRN-003",
+          "name": "Kolhapuri Thick Poha 500g",
+          "hsn": "1104",
+          "price": 48,
+          "qty": 1
+        }
+      ],
+      "coupon": "",
+      "subtotal": 853,
+      "discount": 0,
+      "tax": 42.65,
+      "total": 895.65
+    },
+    {
+      "id": 1012,
+      "date": "05/12/2026",
+      "customer": "Walk-in",
+      "customerId": null,
+      "paymentMode": "cash",
+      "status": "completed",
+      "items": [
+        {
+          "id": 1,
+          "sku": "GRN-001",
+          "name": "Indrayani Basmati Rice 5kg",
+          "hsn": "1006",
+          "price": 640,
+          "qty": 1
+        },
+        {
+          "id": 3,
+          "sku": "GRN-003",
+          "name": "Kolhapuri Thick Poha 500g",
+          "hsn": "1104",
+          "price": 48,
+          "qty": 1
+        }
+      ],
+      "coupon": "",
+      "subtotal": 688,
+      "discount": 0,
+      "tax": 34.4,
+      "total": 722.4
     }
   ],
   "settlements": [
@@ -490,6 +630,26 @@
     }
   ],
   "auditLog": [
+    {
+      "ts": "2026-12-05T06:57:04.210Z",
+      "action": "ORDER_CREATED",
+      "details": "Order #1012 (Walk-in) ₹722.40"
+    },
+    {
+      "ts": "2026-12-05T06:37:09.502Z",
+      "action": "ORDER_CREATED",
+      "details": "Order #1011 (Walk-in) ₹895.65"
+    },
+    {
+      "ts": "2026-12-05T06:36:30.888Z",
+      "action": "ORDER_CREATED",
+      "details": "Order #1010 (Walk-in) ₹895.65"
+    },
+    {
+      "ts": "2026-12-05T06:36:00.808Z",
+      "action": "ORDER_CREATED",
+      "details": "Order #1009 (Walk-in) ₹2520.00"
+    },
     {
       "ts": "2022-03-15T14:22:10.000Z",
       "action": "ORDER_CREATED",
