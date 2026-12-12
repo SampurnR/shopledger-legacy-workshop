@@ -79,6 +79,36 @@ test('invoice applies SAVE10 against subtotal and the coupon cap', function () {
   assert.equal(ledgerTotals.total, 2183);
 });
 
+test('invoice matches checkout for fixed discounts, decimal prices, and quantities', function () {
+  var order = {
+    id: 106,
+    coupon: 'FLAT50',
+    customer: 'Walk-in',
+    paymentMode: 'cash',
+    items: [
+      { id: 1, name: 'Rice', hsn: '1006', price: 125.25, qty: 2 },
+      { id: 9, name: 'Coffee', hsn: '0901', price: 59.50, qty: 1 }
+    ]
+  };
+
+  var figures = invoice.computeInvoiceFigures(order);
+  var ledgerTotals = pricing.computeTotals(order.items, order.coupon);
+
+  assert.equal(ledgerTotals.subtotal, 310);
+  assert.equal(ledgerTotals.discount, 50);
+  assert.equal(ledgerTotals.tax, 19.49);
+  assert.equal(ledgerTotals.total, 279.49);
+  assert.equal(figures.subtotal, ledgerTotals.subtotal);
+  assert.equal(figures.discount, ledgerTotals.discount);
+  assert.equal(figures.tax, ledgerTotals.tax);
+  assert.equal(figures.total, ledgerTotals.total);
+  assert.deepEqual(figures.rows.map(function (row) {
+    return { gstPercent: row.gstPercent, line: row.line, lineTax: row.lineTax };
+  }), ledgerTotals.lines.map(function (line) {
+    return { gstPercent: line.gstPercent, line: line.gross, lineTax: line.tax };
+  }));
+});
+
 test('invoice normalizes lowercase coupon codes', function () {
   var order = {
     id: 102,
