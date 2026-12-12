@@ -1,0 +1,8 @@
+Invoice exercise review
+The three regression tests were written first and all failed on the starter.
+The fix delegates invoice figures to checkout pricing, preserving the invoice row interface.
+Tests now cover HSN tax, coupon cap, pre-tax discount, decimal and zero GST, mixed slabs and rendering.
+Read-only reconciliation of seeded data found zero mismatches after the fix.
+No database contents were changed. No new dependencies were added.
+Follow-up checkpoint work added passing characterization tests for the old behaviour and reproduced the mismatch in the invoice page on a temporary copy. The CP1 image remains an exported, clearly labeled explanation rather than an app screenshot.
+Manual review: calculation and rendering row fields agree; checkout remains the shared source of coupon and tax rules. Historical invoices still depend on current pricing configuration, as in the original design.

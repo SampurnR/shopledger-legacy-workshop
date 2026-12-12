@@ -1,0 +1,46 @@
+ShopLedger | CP1 read-only explanation
+Codex output exported as an image (not an app screenshot)
+Folder: /Users/gowtham/Downloads/AIAgent/shopledger
+
+I AM SURE - based on reading the starter source
+ShopLedger is a Node/Express point-of-sale app for a shop.
+It tracks products, stock, orders, customer Khata credit,
+coupon discounts and printable GST invoices.
+
+MODULE MAP
+public/index.html, public/js/app.js, public/css/style.css: UI
+server.js: Express setup, API routers and invoice page
+routes/products.js: catalog and coupons
+routes/orders.js: create/list/get/cancel orders
+routes/customers.js: customer accounts and settlements
+routes/reports.js: dashboard, GST audit and pricing preview
+lib/pricing.js + coupons.js + tax.js: checkout totals
+lib/inventory.js: stock checks, deductions and release
+lib/orders.js: order records, cancellation and filtering
+lib/ledger.js: customer credit and settlements
+lib/invoice.js: invoice figures and HTML rendering
+lib/reports.js: reports; dates.js: date helpers
+lib/store.js: JSON read/write/audit; config.js: settings
+data/db.json: products, customers, orders and audit data
+
+ORDER FLOW
+UI -> POST /api/orders -> resolve product IDs and quantities
+-> check stock -> validate coupon -> pricing.computeTotals
+-> check/charge Khata if needed -> deduct inventory
+-> create order -> append audit -> save JSON -> return 201
+Printable invoice: GET /orders/:id/invoice -> invoice.render
+
+RISKS CONFIRMED IN SOURCE
+Invoice has separate tax/coupon math from checkout.
+Stock check rejects quantity equal to sellable stock.
+Release looks up productId although order lines store id.
+Store writes one JSON file synchronously without locking.
+Starter package test script is a placeholder.
+
+I SUSPECT - requires runtime/deployment investigation
+Concurrent requests could overwrite each other's updates.
+Legacy dependency ranges merit an updated security audit.
+
+CP1 inspection: no source edits, installs or server started.
+This explanation records the starter before the invoice fix.
+Later work: invoice fix pushed; 3 regression tests pass.
