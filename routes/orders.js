@@ -3,6 +3,7 @@ var store = require('../lib/store');
 var inventory = require('../lib/inventory');
 var pricing = require('../lib/pricing');
 var coupons = require('../lib/coupons');
+var tax = require('../lib/tax');
 var orders = require('../lib/orders');
 var ledger = require('../lib/ledger');
 
@@ -27,12 +28,30 @@ router.get('/orders/:id', function (req, res) {
 });
 
 router.post('/orders', function (req, res) {
-  var db = store.read();
   var body = req.body || {};
+  return store.withLock(function () {
+  var db = store.read();
   var items = [];
+
+  if (typeof body.requestId !== 'string' || !body.requestId.trim() || body.requestId.length > 128) {
+    return res.status(400).json({ error: 'A request ID is required for checkout retries' });
+  }
 
   if (!body.items || !body.items.length) {
     return res.status(400).json({ error: 'Pick at least one item to place an order' });
+  }
+
+  if (body.requestId) {
+    for (var existingIndex = 0; existingIndex < db.orders.length; existingIndex++) {
+      if (db.orders[existingIndex].requestId === body.requestId) {
+        return res.status(200).json(db.orders[existingIndex]);
+      }
+    }
+  }
+
+  var initialStatus = body.status || 'completed';
+  if (initialStatus !== 'completed' && initialStatus !== 'pending') {
+    return res.status(400).json({ error: 'Initial order status must be completed or pending' });
   }
 
   for (var i = 0; i < body.items.length; i++) {
@@ -40,8 +59,10 @@ router.post('/orders', function (req, res) {
     if (!p) {
       return res.status(400).json({ error: 'Unknown product ID ' + body.items[i].id });
     }
-    var q = parseInt(body.items[i].qty, 10);
-    if (!q || q < 1) q = 1;
+    var q = Number(body.items[i].qty);
+    if (!isFinite(q) || q < 1 || Math.floor(q) !== q) {
+      return res.status(400).json({ error: 'Each item quantity must be a whole number greater than zero' });
+    }
 
     // Note: hsn is stored on line items; tax slab is resolved via lib/tax.js
     items.push({
@@ -49,6 +70,7 @@ router.post('/orders', function (req, res) {
       sku: p.sku,
       name: p.name,
       hsn: p.hsn,
+      gstRate: tax.getRateForItem(p),
       price: p.price,
       qty: q
     });
@@ -96,7 +118,8 @@ router.post('/orders', function (req, res) {
     customer: customerName,
     customerId: customerId,
     paymentMode: paymentMode,
-    status: body.status || 'completed',
+    status: initialStatus,
+    requestId: body.requestId,
     items: items,
     coupon: rawCoupon,
     subtotal: totals.subtotal,
@@ -109,9 +132,11 @@ router.post('/orders', function (req, res) {
   store.write(db);
 
   res.status(201).json(order);
+  });
 });
 
 router.post('/orders/:id/cancel', function (req, res) {
+  return store.withLock(function () {
   var db = store.read();
   var reason = (req.body && req.body.reason) ? req.body.reason : 'Cancelled from order desk';
   var result = orders.cancel(db, req.params.id, reason);
@@ -124,6 +149,19 @@ router.post('/orders/:id/cancel', function (req, res) {
   store.write(db);
 
   res.json(result.order);
+  });
+});
+
+router.post('/orders/:id/dispatch', function (req, res) {
+  return store.withLock(function () {
+    var db = store.read();
+    var result = orders.dispatch(db, req.params.id);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+
+    store.appendAudit(db, 'ORDER_DISPATCHED', 'Order #' + result.order.id + ' dispatched');
+    store.write(db);
+    res.json(result.order);
+  });
 });
 
 module.exports = router;
