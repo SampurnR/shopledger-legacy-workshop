@@ -3,6 +3,15 @@ var cartQuantities = {}; // productId -> qty
 var activeCategory = 'all';
 var customersList = [];
 
+function escHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function get(url, cb) {
   var x = new XMLHttpRequest();
   x.open('GET', url);
@@ -105,9 +114,9 @@ function renderCatalogTable() {
     var curQty = cartQuantities[p.id] || 0;
 
     html += '<tr>' +
-      '<td><div><span class="sku-code">' + p.sku + '</span><span class="prod-name">' + p.name + '</span></div>' +
-      '<div class="prod-cat">' + p.category + ' · per ' + (p.unit || 'unit') + '</div></td>' +
-      '<td><span class="hsn-badge">HSN ' + p.hsn + '</span><span class="gst-badge">' + p.gstPercent + '% GST</span></td>' +
+      '<td><div><span class="sku-code">' + escHtml(p.sku) + '</span><span class="prod-name">' + escHtml(p.name) + '</span></div>' +
+      '<div class="prod-cat">' + escHtml(p.category) + ' · per ' + escHtml(p.unit || 'unit') + '</div></td>' +
+      '<td><span class="hsn-badge">HSN ' + escHtml(p.hsn) + '</span><span class="gst-badge">' + escHtml(p.gstPercent) + '% GST</span></td>' +
       '<td class="r"><strong>' + fmtMoney(p.price) + '</strong></td>' +
       '<td class="r">' + stockBadge + reservedNote + '</td>' +
       '<td class="c">' +
@@ -188,7 +197,7 @@ function updateCartPreview() {
   for (var j = 0; j < items.length; j++) {
     var it = items[j];
     miniHtml += '<div class="cart-mini-item">' +
-      '<span>' + it.name + ' &times; ' + it.qty + '</span>' +
+      '<span>' + escHtml(it.name) + ' &times; ' + escHtml(it.qty) + '</span>' +
       '<strong>' + fmtMoney(it.price * it.qty) + '</strong>' +
       '</div>';
   }
@@ -229,7 +238,13 @@ function loadProducts() {
 function loadCustomersDropdown() {
   get('/api/customers', function (data) {
     if (!data || !data.customers) return;
-    customersList = data.customers;
+    customersList = data.customers.map(function (customer) {
+      return Object.assign({}, customer, {
+        id: escHtml(customer.id),
+        name: escHtml(customer.name),
+        type: escHtml(customer.type)
+      });
+    });
 
     var posSelect = document.getElementById('customer-select');
     var settleSelect = document.getElementById('settle-customer');
@@ -267,26 +282,26 @@ function loadOrders() {
     for (var i = 0; i < data.length; i++) {
       var o = data[i];
       var itemSummary = (o.items || []).map(function (it) {
-        return it.name + ' (' + it.qty + ')';
+        return escHtml(it.name) + ' (' + escHtml(it.qty) + ')';
       }).join(', ');
 
       var st = o.status || 'completed';
       var cancelBtn = st !== 'cancelled'
-        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + o.id + ')">Cancel</button>'
+        ? ' <button type="button" class="btn btn-danger-outline" onclick="cancelOrder(' + escHtml(o.id) + ')">Cancel</button>'
         : '';
 
       html += '<tr>' +
-        '<td><strong>#' + o.id + '</strong></td>' +
-        '<td>' + o.date + '</td>' +
-        '<td><strong>' + (o.customer || 'Walk-in') + '</strong></td>' +
+        '<td><strong>#' + escHtml(o.id) + '</strong></td>' +
+        '<td>' + escHtml(o.date) + '</td>' +
+        '<td><strong>' + escHtml(o.customer || 'Walk-in') + '</strong></td>' +
         '<td style="max-width:260px;font-size:12px;color:#475569">' + itemSummary + '</td>' +
-        '<td><span class="sku-code">' + (o.paymentMode || 'cash').toUpperCase() + '</span></td>' +
-        '<td>' + (o.coupon ? '<span class="gst-badge">' + o.coupon + '</span>' : '<span style="color:#94a3b8">-</span>') + '</td>' +
+        '<td><span class="sku-code">' + escHtml((o.paymentMode || 'cash').toUpperCase()) + '</span></td>' +
+        '<td>' + (o.coupon ? '<span class="gst-badge">' + escHtml(o.coupon) + '</span>' : '<span style="color:#94a3b8">-</span>') + '</td>' +
         '<td class="r">' + fmtMoney(o.subtotal) + '</td>' +
         '<td class="r" style="color:#15803d">' + (o.discount ? '-' + fmtMoney(o.discount) : '₹0.00') + '</td>' +
         '<td class="r">' + fmtMoney(o.tax) + '</td>' +
         '<td class="r"><strong>' + fmtMoney(o.total) + '</strong></td>' +
-        '<td><span class="status-pill ' + st + '">' + st + '</span></td>' +
+        '<td><span class="status-pill ' + escHtml(st) + '">' + escHtml(st) + '</span></td>' +
         '<td class="r" style="white-space:nowrap">' +
         '<a class="btn-link" href="/orders/' + o.id + '/invoice" target="_blank">Invoice &nearr;</a>' +
         cancelBtn +
@@ -320,14 +335,22 @@ window.cancelOrder = function (orderId) {
 };
 
 function renderKhataTable(customers, settlements) {
+  settlements = settlements.map(function (settlement) {
+    return Object.assign({}, settlement, {
+      customerName: escHtml(settlement.customerName),
+      date: escHtml(settlement.date),
+      mode: escHtml(settlement.mode),
+      note: escHtml(settlement.note)
+    });
+  });
   var html = '';
   for (var i = 0; i < customers.length; i++) {
     var c = customers[i];
     var balColor = c.balance > 0 ? '#b91c1c' : '#15803d';
     html += '<tr>' +
-      '<td><strong>' + c.name + '</strong><div class="prod-cat">' + c.phone + '</div></td>' +
-      '<td><span class="sku-code">' + c.type + '</span>' +
-      (c.gstin ? '<div class="prod-cat">' + c.gstin + '</div>' : '') + '</td>' +
+      '<td><strong>' + escHtml(c.name) + '</strong><div class="prod-cat">' + escHtml(c.phone) + '</div></td>' +
+      '<td><span class="sku-code">' + escHtml(c.type) + '</span>' +
+      (c.gstin ? '<div class="prod-cat">' + escHtml(c.gstin) + '</div>' : '') + '</td>' +
       '<td class="r">' + fmtMoney(c.creditLimit) + '</td>' +
       '<td class="r">' + fmtMoney(c.openingBalance) + '</td>' +
       '<td class="r">' + fmtMoney(c.totalBilled) + '</td>' +
@@ -342,7 +365,7 @@ function renderKhataTable(customers, settlements) {
   for (var j = 0; j < settlements.length; j++) {
     var s = settlements[j];
     feedHtml += '<div class="settlement-card">' +
-      '<div class="settlement-card-top"><span>' + s.customerName + '</span><span style="color:#15803d">+' + fmtMoney(s.amount) + '</span></div>' +
+      '<div class="settlement-card-top"><span>' + escHtml(s.customerName) + '</span><span style="color:#15803d">+' + fmtMoney(s.amount) + '</span></div>' +
       '<div class="settlement-card-sub">' + s.date + ' · ' + String(s.mode).toUpperCase() + ' · ' + (s.note || '') + '</div>' +
       '</div>';
   }
@@ -369,10 +392,10 @@ function renderInventoryAuditTable() {
     }
 
     html += '<tr>' +
-      '<td><span class="sku-code">' + p.sku + '</span></td>' +
-      '<td><strong>' + p.name + '</strong></td>' +
-      '<td>' + p.category + '</td>' +
-      '<td><span class="hsn-badge">' + p.hsn + '</span></td>' +
+      '<td><span class="sku-code">' + escHtml(p.sku) + '</span></td>' +
+      '<td><strong>' + escHtml(p.name) + '</strong></td>' +
+      '<td>' + escHtml(p.category) + '</td>' +
+      '<td><span class="hsn-badge">' + escHtml(p.hsn) + '</span></td>' +
       '<td class="r">' + p.gstPercent + '%</td>' +
       '<td class="r">' + fmtMoney(p.price) + '</td>' +
       '<td class="r">' + p.stock + '</td>' +
@@ -408,9 +431,9 @@ function loadGstReconciliation() {
 
       html += '<tr>' +
         '<td><a class="btn-link" href="/orders/' + r.orderId + '/invoice" target="_blank">#' + r.orderId + ' &nearr;</a></td>' +
-        '<td>' + r.date + '</td>' +
-        '<td>' + r.customer + '</td>' +
-        '<td>' + (r.coupon ? '<span class="gst-badge">' + r.coupon + '</span>' : '-') + '</td>' +
+        '<td>' + escHtml(r.date) + '</td>' +
+        '<td>' + escHtml(r.customer) + '</td>' +
+        '<td>' + (r.coupon ? '<span class="gst-badge">' + escHtml(r.coupon) + '</span>' : '-') + '</td>' +
         '<td class="r">' + fmtMoney(r.ledgerSubtotal) + '</td>' +
         '<td class="r">-' + fmtMoney(r.ledgerDiscount) + '</td>' +
         '<td class="r">' + fmtMoney(r.ledgerTax) + '</td>' +
@@ -529,7 +552,7 @@ document.getElementById('place').onclick = function () {
       loadCustomersDropdown();
     } else {
       msg.className = 'err';
-      msg.innerHTML = (res && res.error) ? res.error : 'Order failed';
+      msg.textContent = (res && res.error) ? res.error : 'Order failed';
     }
   });
 };
