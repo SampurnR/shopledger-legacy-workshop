@@ -4,6 +4,7 @@ var store = require('../lib/store');
 var reports = require('../lib/reports');
 var pricing = require('../lib/pricing');
 var coupons = require('../lib/coupons');
+var tax = require('../lib/tax');
 
 var router = express.Router();
 
@@ -26,9 +27,17 @@ router.post('/pricing/preview', function (req, res) {
   var db = store.read();
   var body = req.body || {};
   var rawItems = body.items || [];
+  if (!Array.isArray(rawItems)) {
+    return res.status(400).json({ error: 'Items must be an array' });
+  }
   var resolved = [];
 
   for (var i = 0; i < rawItems.length; i++) {
+    var qty = Number(rawItems[i].qty);
+    if (!isFinite(qty) || qty < 1 || Math.floor(qty) !== qty) {
+      return res.status(400).json({ error: 'Each item quantity must be a whole number greater than zero' });
+    }
+
     var p = null;
     for (var j = 0; j < db.products.length; j++) {
       if (db.products[j].id == rawItems[i].id) {
@@ -36,15 +45,17 @@ router.post('/pricing/preview', function (req, res) {
         break;
       }
     }
-    if (p && rawItems[i].qty > 0) {
-      resolved.push({
-        id: p.id,
-        name: p.name,
-        hsn: p.hsn,
-        price: p.price,
-        qty: Number(rawItems[i].qty)
-      });
+    if (!p) {
+      return res.status(400).json({ error: 'Unknown product ID ' + rawItems[i].id });
     }
+    resolved.push({
+      id: p.id,
+      name: p.name,
+      hsn: p.hsn,
+      gstRate: tax.getRateForItem(p),
+      price: p.price,
+      qty: qty
+    });
   }
 
   var sub = pricing.subtotal(resolved);
