@@ -22,6 +22,24 @@ assert.deepStrictEqual(invoiceFigures.rows.map(function (row) {
   return row.gstPercent;
 }), [18, 5]);
 
+db.orders.forEach(function (savedOrder) {
+  var orderTotals = pricing.computeTotals(savedOrder.items, savedOrder.coupon);
+  var invoiceTotals = invoice.computeInvoiceFigures(savedOrder);
+
+  ['subtotal', 'discount', 'tax', 'total'].forEach(function (field) {
+    assert.strictEqual(
+      orderTotals[field],
+      savedOrder[field],
+      'checkout ' + field + ' matches saved order #' + savedOrder.id
+    );
+    assert.strictEqual(
+      invoiceTotals[field],
+      orderTotals[field],
+      'invoice ' + field + ' matches checkout for order #' + savedOrder.id
+    );
+  });
+});
+
 Object.keys(config.tax.hsnSlabs).forEach(function (hsn) {
   var result = invoice.computeInvoiceFigures({
     items: [{ hsn: hsn, price: 100, qty: 1 }],
@@ -35,4 +53,4 @@ Object.keys(config.tax.hsnSlabs).forEach(function (hsn) {
   );
 });
 
-console.log('Invoice HSN GST checks passed.');
+console.log('Invoice HSN GST and all saved order checkout totals match.');
