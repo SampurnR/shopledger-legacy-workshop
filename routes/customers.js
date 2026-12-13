@@ -15,13 +15,22 @@ router.get('/customers', function (req, res) {
 router.post('/customers/:id/settle', function (req, res) {
   var db = store.read();
   var body = req.body || {};
+  var mode = String(body.mode || 'upi').toLowerCase();
+  if (['upi', 'cash', 'neft'].indexOf(mode) === -1) {
+    return res.status(400).json({ error: 'Payment channel must be upi, cash, or neft' });
+  }
+  if (body.note != null && typeof body.note !== 'string') {
+    return res.status(400).json({ error: 'Settlement note must be text' });
+  }
+  if (body.note && body.note.length > 250) {
+    return res.status(400).json({ error: 'Settlement note must be 250 characters or fewer' });
+  }
 
-  // Pass amount directly from request payload
   var result = ledger.recordSettlement(
     db,
     req.params.id,
-    body.amount,
-    body.mode || 'upi',
+    Number(body.amount),
+    mode,
     body.note || ''
   );
 
@@ -29,10 +38,12 @@ router.post('/customers/:id/settle', function (req, res) {
     return res.status(400).json({ error: result.error });
   }
 
+  body.amount = result.settlement.amount;
+
   store.appendAudit(
     db,
     'KHATA_SETTLEMENT',
-    result.customer.name + ' settled ₹' + body.amount + ' via ' + (body.mode || 'upi').toUpperCase()
+    result.customer.name + ' settled ' + body.amount + ' via ' + mode.toUpperCase()
   );
   store.write(db);
 

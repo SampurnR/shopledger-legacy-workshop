@@ -5,6 +5,7 @@ var pricing = require('../lib/pricing');
 var coupons = require('../lib/coupons');
 var orders = require('../lib/orders');
 var ledger = require('../lib/ledger');
+var tax = require('../lib/tax');
 
 var router = express.Router();
 
@@ -40,8 +41,10 @@ router.post('/orders', function (req, res) {
     if (!p) {
       return res.status(400).json({ error: 'Unknown product ID ' + body.items[i].id });
     }
-    var q = parseInt(body.items[i].qty, 10);
-    if (!q || q < 1) q = 1;
+    var q = Number(body.items[i].qty);
+    if (!Number.isInteger(q) || q < 1) {
+      return res.status(400).json({ error: 'Order quantities must be positive whole numbers' });
+    }
 
     // Note: hsn is stored on line items; tax slab is resolved via lib/tax.js
     items.push({
@@ -49,6 +52,7 @@ router.post('/orders', function (req, res) {
       sku: p.sku,
       name: p.name,
       hsn: p.hsn,
+      gstRate: tax.getSlabPercent(p),
       price: p.price,
       qty: q
     });
@@ -69,9 +73,23 @@ router.post('/orders', function (req, res) {
   }
 
   var totals = pricing.computeTotals(items, rawCoupon);
-  var paymentMode = (body.paymentMode || 'cash').toLowerCase();
+  var paymentMode = String(body.paymentMode || 'cash').toLowerCase();
+  if (['cash', 'upi', 'khata'].indexOf(paymentMode) === -1) {
+    return res.status(400).json({ error: 'Payment mode must be cash, upi, or khata' });
+  }
+  var orderStatus = body.status || 'completed';
+  if (['completed', 'pending'].indexOf(orderStatus) === -1) {
+    return res.status(400).json({ error: 'Order status must be completed or pending' });
+  }
+  if (body.customer != null && typeof body.customer !== 'string') {
+    return res.status(400).json({ error: 'Customer name must be text' });
+  }
   var customerName = (body.customer || '').trim() || 'Walk-in';
-  var customerId = body.customerId ? Number(body.customerId) : null;
+  var customerId = body.customerId == null || body.customerId === '' ? null : Number(body.customerId);
+
+  if (customerId !== null && (!Number.isInteger(customerId) || !ledger.findCustomer(db, customerId))) {
+    return res.status(400).json({ error: 'Select a valid customer account' });
+  }
 
   if (customerId) {
     var custObj = ledger.findCustomer(db, customerId);
@@ -96,7 +114,7 @@ router.post('/orders', function (req, res) {
     customer: customerName,
     customerId: customerId,
     paymentMode: paymentMode,
-    status: body.status || 'completed',
+    status: orderStatus,
     items: items,
     coupon: rawCoupon,
     subtotal: totals.subtotal,
