@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">ShopLedger architecture and order placement flow</title>
+  <desc id="desc">Browser UI connects through Express to four routers, business logic modules, configuration, and a JSON file database. Numbered arrows show order placement.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#475569"/></marker>
+    <marker id="flowArrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#2563eb"/></marker>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#172033;font-size:14px}
+      .title{font-size:25px;font-weight:700}.subtitle{font-size:14px;fill:#475569}
+      .head{font-size:16px;font-weight:700}.label{font-size:13px}
+      .box{fill:#fff;stroke:#64748b;stroke-width:1.5;rx:10}
+      .group{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5;rx:14}
+      .ticket{fill:#fff1f2;stroke:#e11d48;stroke-width:2;rx:9}
+      .flow{fill:none;stroke:#2563eb;stroke-width:3;marker-end:url(#flowArrow)}
+      .link{fill:none;stroke:#64748b;stroke-width:1.5;marker-end:url(#arrow)}
+      .soft{fill:#64748b;font-size:12px}
+    </style>
+  </defs>
+  <rect width="1200" height="800" fill="#f1f5f9"/>
+  <text x="32" y="42" class="title">ShopLedger — application architecture</text>
+  <text x="32" y="67" class="subtitle">Express POS, Khata ledger, GST pricing and printable invoices · numbered blue arrows trace placing an order</text>
+
+  <!-- Browser UI -->
+  <rect x="28" y="108" width="185" height="174" class="group"/>
+  <text x="45" y="135" class="head">Browser UI · public/</text>
+  <rect x="44" y="151" width="153" height="37" class="box"/><text x="56" y="175" class="label">index.html</text>
+  <rect x="44" y="198" width="153" height="37" class="box"/><text x="56" y="222" class="label">js/app.js</text>
+  <rect x="44" y="245" width="153" height="25" class="box"/><text x="56" y="263" class="label">css/style.css</text>
+
+  <!-- Server and routes -->
+  <rect x="243" y="108" width="196" height="174" class="group"/>
+  <text x="260" y="135" class="head">Express server</text>
+  <rect x="259" y="151" width="164" height="54" class="box"/><text x="275" y="175" class="label">server.js</text><text x="275" y="193" class="soft">static + /api mounts</text>
+  <rect x="259" y="218" width="164" height="49" class="box"/><text x="275" y="239" class="label">/orders/:id/invoice</text><text x="275" y="257" class="soft">invoice.render()</text>
+
+  <rect x="471" y="108" width="237" height="303" class="group"/>
+  <text x="488" y="135" class="head">Routers · routes/</text>
+  <rect x="488" y="151" width="203" height="48" class="box"/><text x="503" y="172" class="label">orders.js</text><text x="503" y="190" class="soft">POST /orders · order flow</text>
+  <rect x="488" y="208" width="203" height="45" class="box"/><text x="503" y="236" class="label">products.js</text>
+  <rect x="488" y="262" width="203" height="45" class="box"/><text x="503" y="290" class="label">customers.js</text>
+  <rect x="488" y="316" width="203" height="45" class="box"/><text x="503" y="344" class="label">reports.js</text>
+  <text x="488" y="389" class="soft">all mounted at /api</text>
+
+  <!-- Libraries -->
+  <rect x="741" y="108" width="291" height="590" class="group"/>
+  <text x="758" y="135" class="head">Business logic · lib/</text>
+  <rect x="758" y="151" width="118" height="51" class="box"/><text x="770" y="173" class="label">pricing.js</text><text x="770" y="191" class="soft">computeTotals</text>
+  <rect x="890" y="151" width="124" height="51" class="box"/><text x="901" y="173" class="label">coupons.js</text><text x="901" y="191" class="soft">caps + validation</text>
+  <rect x="758" y="215" width="118" height="51" class="box"/><text x="770" y="237" class="label">tax.js</text><text x="770" y="255" class="soft">HSN + GST split</text>
+  <rect x="890" y="215" width="124" height="51" class="box"/><text x="901" y="237" class="label">inventory.js</text><text x="901" y="255" class="soft">check + reserve</text>
+  <rect x="758" y="279" width="118" height="51" class="box"/><text x="770" y="301" class="label">orders.js</text><text x="770" y="319" class="soft">add / cancel</text>
+  <rect x="890" y="279" width="124" height="51" class="box"/><text x="901" y="301" class="label">ledger.js</text><text x="901" y="319" class="soft">Khata balances</text>
+  <rect x="758" y="343" width="118" height="51" class="box"/><text x="770" y="365" class="label">store.js</text><text x="770" y="383" class="soft">read / write JSON</text>
+  <rect x="890" y="343" width="124" height="51" class="box"/><text x="901" y="365" class="label">dates.js</text><text x="901" y="383" class="soft">date helpers</text>
+  <rect x="758" y="407" width="256" height="57" class="ticket"/><text x="773" y="431" class="label" font-weight="700">invoice.js · ticket focus</text><text x="773" y="452" class="soft">computeInvoiceFigures() + render()</text>
+  <rect x="758" y="477" width="256" height="51" class="box"/><text x="773" y="499" class="label">reports.js</text><text x="773" y="517" class="soft">dashboard + GST reconciliation</text>
+  <text x="758" y="561" class="soft">Checkout: pricing.js → coupons.js + tax.js</text>
+  <text x="758" y="582" class="soft">Invoice route: invoice.js → HTML</text>
+  <text x="758" y="630" class="soft">Shared helpers are imported by routers</text>
+
+  <!-- Config and DB -->
+  <rect x="1064" y="108" width="111" height="118" class="group"/>
+  <text x="1080" y="135" class="head">Settings</text>
+  <rect x="1077" y="151" width="85" height="55" class="box"/><text x="1086" y="176" class="label">config.js</text><text x="1086" y="195" class="soft">tax, coupons</text>
+  <rect x="1064" y="267" width="111" height="143" class="group"/>
+  <text x="1080" y="294" class="head">Storage</text>
+  <rect x="1077" y="310" width="85" height="82" class="box"/><text x="1083" y="337" class="label">data/</text><text x="1083" y="359" class="label">db.json</text><text x="1083" y="380" class="soft">records</text>
+
+  <!-- Numbered order flow -->
+  <path d="M197 216 L252 216" class="flow"/><circle cx="222" cy="201" r="13" fill="#2563eb"/><text x="218" y="206" fill="white" font-weight="700">1</text>
+  <path d="M423 176 L481 176" class="flow"/><circle cx="450" cy="160" r="13" fill="#2563eb"/><text x="446" y="165" fill="white" font-weight="700">2</text>
+  <path d="M691 176 L749 176" class="flow"/><circle cx="719" cy="160" r="13" fill="#2563eb"/><text x="715" y="165" fill="white" font-weight="700">3</text>
+  <path d="M1014 369 L1068 369" class="flow"/><circle cx="1040" cy="351" r="13" fill="#2563eb"/><text x="1036" y="356" fill="white" font-weight="700">4</text>
+  <path d="M1068 390 C1045 455 1000 365 1000 331" class="link"/>
+  <path d="M999 330 C1019 302 1055 294 1077 294" class="link"/>
+
+  <rect x="28" y="447" width="680" height="251" class="group"/>
+  <text x="48" y="478" class="head">Order placement · numbered sequence</text>
+  <text x="52" y="516" class="label"><tspan font-weight="700" fill="#2563eb">1</tspan><tspan>  Browser public/js/app.js sends POST /api/orders</tspan></text>
+  <text x="52" y="551" class="label"><tspan font-weight="700" fill="#2563eb">2</tspan><tspan>  server.js routes request to routes/orders.js</tspan></text>
+  <text x="52" y="586" class="label"><tspan font-weight="700" fill="#2563eb">3</tspan><tspan>  inventory check → pricing.computeTotals (coupons + tax)</tspan></text>
+  <text x="52" y="621" class="label"><tspan font-weight="700" fill="#2563eb">4</tspan><tspan>  Khata charge if selected; reserve stock; orders.add</tspan></text>
+  <text x="76" y="654" class="label">store.appendAudit() → store.write() persists data/db.json</text>
+  <rect x="489" y="657" width="17" height="17" class="ticket"/><text x="515" y="671" class="soft">Highlighted: invoice.js (audit ticket)</text>
+  <text x="32" y="761" class="soft">Names verified against project files and exported functions. Arrows show dependencies at a high level; not every import is drawn.</text>
+</svg>
