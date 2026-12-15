@@ -40,8 +40,10 @@ router.post('/orders', function (req, res) {
     if (!p) {
       return res.status(400).json({ error: 'Unknown product ID ' + body.items[i].id });
     }
-    var q = parseInt(body.items[i].qty, 10);
-    if (!q || q < 1) q = 1;
+    var q = Number(body.items[i].qty);
+    if (!Number.isSafeInteger(q) || q < 1) {
+      return res.status(400).json({ error: 'Each item quantity must be a positive integer' });
+    }
 
     // Note: hsn is stored on line items; tax slab is resolved via lib/tax.js
     items.push({
@@ -53,6 +55,19 @@ router.post('/orders', function (req, res) {
       qty: q
     });
   }
+
+  // Combine duplicate product lines before checking and deducting stock.
+  var combined = {};
+  var uniqueItems = [];
+  for (var j = 0; j < items.length; j++) {
+    var existing = combined[items[j].id];
+    if (existing) existing.qty += items[j].qty;
+    else {
+      combined[items[j].id] = items[j];
+      uniqueItems.push(items[j]);
+    }
+  }
+  items = uniqueItems;
 
   var stock = inventory.check(db.products, items);
   if (!stock.ok) {
@@ -70,14 +85,19 @@ router.post('/orders', function (req, res) {
 
   var totals = pricing.computeTotals(items, rawCoupon);
   var paymentMode = (body.paymentMode || 'cash').toLowerCase();
+  if (['cash', 'upi', 'card', 'khata'].indexOf(paymentMode) === -1) {
+    return res.status(400).json({ error: 'Unsupported payment mode' });
+  }
+  if (body.status && ['completed', 'pending'].indexOf(body.status) === -1) {
+    return res.status(400).json({ error: 'Unsupported order status' });
+  }
   var customerName = (body.customer || '').trim() || 'Walk-in';
   var customerId = body.customerId ? Number(body.customerId) : null;
 
   if (customerId) {
     var custObj = ledger.findCustomer(db, customerId);
-    if (custObj) {
-      customerName = custObj.name;
-    }
+    if (!custObj) return res.status(400).json({ error: 'Customer account not found' });
+    customerName = custObj.name;
   }
 
   if (paymentMode === 'khata') {
