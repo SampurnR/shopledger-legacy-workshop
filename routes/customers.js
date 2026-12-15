@@ -15,6 +15,7 @@ router.get('/customers', function (req, res) {
 router.post('/customers/:id/settle', function (req, res) {
   var db = store.read();
   var body = req.body || {};
+  if (['cash', 'upi', 'bank'].indexOf(String(body.mode || 'upi').toLowerCase()) === -1) return res.status(400).json({ error: 'Invalid settlement mode' });
 
   // Pass amount directly from request payload
   var result = ledger.recordSettlement(
