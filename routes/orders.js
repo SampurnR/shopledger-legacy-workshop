@@ -31,7 +31,7 @@ router.post('/orders', function (req, res) {
   var body = req.body || {};
   var items = [];
 
-  if (!body.items || !body.items.length) {
+  if (!Array.isArray(body.items) || !body.items.length) {
     return res.status(400).json({ error: 'Pick at least one item to place an order' });
   }
 
@@ -84,15 +84,24 @@ router.post('/orders', function (req, res) {
   }
 
   var totals = pricing.computeTotals(items, rawCoupon);
+  if (body.paymentMode != null && typeof body.paymentMode !== 'string') {
+    return res.status(400).json({ error: 'Payment mode must be text' });
+  }
   var paymentMode = (body.paymentMode || 'cash').toLowerCase();
   if (['cash', 'upi', 'card', 'khata'].indexOf(paymentMode) === -1) {
     return res.status(400).json({ error: 'Unsupported payment mode' });
   }
-  if (body.status && ['completed', 'pending'].indexOf(body.status) === -1) {
+  if (body.status && (typeof body.status !== 'string' || ['completed', 'pending'].indexOf(body.status) === -1)) {
     return res.status(400).json({ error: 'Unsupported order status' });
+  }
+  if (body.customer != null && typeof body.customer !== 'string') {
+    return res.status(400).json({ error: 'Customer name must be text' });
   }
   var customerName = (body.customer || '').trim() || 'Walk-in';
   var customerId = body.customerId ? Number(body.customerId) : null;
+  if (customerId !== null && (!Number.isSafeInteger(customerId) || customerId < 1)) {
+    return res.status(400).json({ error: 'Customer ID must be a positive integer' });
+  }
 
   if (customerId) {
     var custObj = ledger.findCustomer(db, customerId);
@@ -122,7 +131,8 @@ router.post('/orders', function (req, res) {
     subtotal: totals.subtotal,
     discount: totals.discount,
     tax: totals.tax,
-    total: totals.total
+    total: totals.total,
+    pricingSnapshot: totals
   });
 
   store.appendAudit(db, 'ORDER_CREATED', 'Order #' + order.id + ' (' + customerName + ') ₹' + order.total.toFixed(2));
